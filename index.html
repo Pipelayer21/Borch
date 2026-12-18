@@ -1,686 +1,2298 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="light">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>ПивоРадар — поиск дешёвого пива рядом</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<!-- Вставьте бесплатный API-ключ с developer.tech.yandex.ru -->
-<script src="https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey=ВАШ_API_КЛЮЧ" type="text/javascript"></script>
+<title>БорщРадар: Уруссу & 30 км — поиск дешевых продуктов для борща</title>
+<script src="https://unpkg.com/lucide@latest" defer></script>
 <style>
-body { background-color: #09090b; color: #f4f4f5; }
-.modal-backdrop { background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(4px); }
-#map { width: 100%; height: 380px; border-radius: 0.75rem; overflow: hidden; }
+/* Базовые переменные, типографика и поддержка светлой/тёмной темы */
+:root {
+--bg-page: #fffbf7;
+--bg-surface: #ffffff;
+--bg-subtle: #f5f5f4;
+--bg-muted: #e7e5e4;
+--text-main: #1c1917;
+--text-muted: #57534e;
+--text-soft: #78716c;
+--border-main: rgba(214, 211, 209, 0.85);
+--border-soft: #f5f5f4;
+--beet-50: #fff1f3;
+--beet-500: #e11d48;
+--beet-600: #be123c;
+--beet-700: #9b1b30;
+--beet-800: #781224;
+--herb-600: #15803d;
+--herb-700: #166534;
+}
+
+html.dark {
+--bg-page: #0c0a09;
+--bg-surface: #1c1917;
+--bg-subtle: #292524;
+--bg-muted: #44403c;
+--text-main: #f5f5f4;
+--text-muted: #d6d3d1;
+--text-soft: #a8a29e;
+--border-main: #292524;
+--border-soft: #292524;
+--beet-50: rgba(159, 18, 57, 0.25);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+margin: 0;
+font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+background-color: var(--bg-page);
+color: var(--text-main);
+transition: background-color 0.2s ease, color 0.2s ease;
+min-height: 100vh;
+display: flex;
+flex-direction: column;
+overflow-x: hidden;
+line-height: 1.45;
+}
+
+a { color: inherit; text-decoration: none; }
+button, input, select { font-family: inherit; color: inherit; }
+button { cursor: pointer; background: transparent; border: 0; }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+img { display: block; max-width: 100%; }
+
+.max-w-7xl { width: 100%; max-width: 80rem; margin-left: auto; margin-right: auto; }
+.max-w-3xl { width: 100%; max-width: 48rem; }
+.max-w-2xl { width: 100%; max-width: 42rem; }
+.max-w-md { width: 100%; max-width: 28rem; }
+.flex-1 { flex: 1 1 0%; }
+.shrink-0 { flex-shrink: 0; }
+.min-w-0 { min-width: 0; }
+.w-full { width: 100%; }
+.h-full { height: 100%; }
+.object-cover { object-fit: cover; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hidden { display: none !important; }
+
+/* Шапка сайта */
+.site-header {
+position: sticky; top: 0; z-index: 40;
+background: color-mix(in srgb, var(--bg-surface) 94%, transparent);
+backdrop-filter: blur(10px);
+border-bottom: 1px solid var(--border-main);
+}
+.header-inner {
+height: 4rem; display: flex; align-items: center; justify-content: space-between;
+gap: 0.5rem; padding-left: 1rem; padding-right: 1rem;
+}
+.brand-link { display: flex; align-items: center; gap: 0.625rem; border-radius: 0.75rem; padding: 0.25rem; }
+.brand-badge {
+width: 2.5rem; height: 2.5rem; border-radius: 1rem;
+background: linear-gradient(135deg, var(--beet-600), var(--beet-800));
+color: #ffffff; display: flex; align-items: center; justify-content: center;
+font-weight: 900; font-size: 1.125rem; box-shadow: 0 8px 18px -6px rgba(190, 18, 60, 0.45);
+}
+.brand-title { font-weight: 800; font-size: 0.95rem; letter-spacing: -0.02em; }
+.brand-accent { color: var(--beet-600); }
+.brand-sub { font-size: 0.6875rem; font-weight: 500; color: var(--text-soft); }
+
+.site-nav { display: none; align-items: center; gap: 0.25rem; font-size: 0.875rem; font-weight: 500; color: var(--text-muted); }
+.site-nav a { padding: 0.5rem 0.75rem; border-radius: 0.75rem; transition: background-color 0.15s ease; }
+.site-nav a:hover { background: var(--bg-subtle); }
+
+.header-actions { display: flex; align-items: center; gap: 0.375rem; }
+.btn-ghost {
+display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.5rem 0.75rem;
+border-radius: 0.75rem; font-size: 0.8125rem; font-weight: 600;
+background: var(--bg-surface); border: 1px solid var(--border-main);
+color: var(--text-main); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04); transition: all 0.15s ease;
+}
+.btn-ghost:hover { border-color: var(--beet-500); color: var(--beet-600); }
+.btn-icon { padding: 0.5rem; }
+.btn-cart {
+display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.875rem;
+border-radius: 0.75rem; background: var(--beet-600); color: #ffffff;
+font-size: 0.8125rem; font-weight: 700; box-shadow: 0 8px 18px -6px rgba(190, 18, 60, 0.45);
+transition: all 0.15s ease;
+}
+.btn-cart:hover { background: var(--beet-700); }
+.cart-badge {
+display: inline-flex; align-items: center; justify-content: center;
+min-width: 1.25rem; height: 1.25rem; padding: 0 0.375rem; border-radius: 9999px;
+background: rgba(255, 255, 255, 0.22); font-size: 0.6875rem; font-weight: 800;
+}
+
+/* Главный баннер */
+.hero-section {
+position: relative; overflow: hidden;
+background: linear-gradient(135deg, var(--beet-800) 0%, var(--beet-700) 52%, #1c1917 100%);
+color: #ffffff;
+}
+.hero-glow {
+position: absolute; inset: 0; opacity: 0.18; pointer-events: none;
+background-image: radial-gradient(circle at 20% 20%, #fecdd6 0%, transparent 45%), radial-gradient(circle at 80% 70%, #f59e0b 0%, transparent 40%);
+}
+.hero-inner { position: relative; padding: 2.5rem 1rem; }
+.hero-grid { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: center; }
+.hero-pill {
+display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.75rem;
+border-radius: 9999px; background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.22);
+font-size: 0.75rem; font-weight: 600;
+}
+.pulse-dot { width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: #34d399; animation: pulseDot 2s infinite; }
+@keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+.hero-title { margin: 0.85rem 0 0; font-size: 1.875rem; font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; }
+.hero-title span { color: #fcd34d; }
+.hero-desc { margin: 0.85rem 0 0; font-size: 0.925rem; color: rgba(255, 228, 232, 0.92); max-width: 42rem; }
+.hero-cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
+.btn-gold {
+display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.25rem;
+border-radius: 1rem; background: #fbbf24; color: #0c0a09; font-weight: 800; font-size: 0.875rem;
+box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.35); transition: all 0.15s ease;
+}
+.btn-gold:hover { background: #fcd34d; }
+.btn-hero-sec {
+display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.25rem;
+border-radius: 1rem; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25);
+color: #ffffff; font-weight: 600; font-size: 0.875rem; transition: background-color 0.15s ease;
+}
+.btn-hero-sec:hover { background: rgba(255, 255, 255, 0.22); }
+.stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.stat-card {
+border-radius: 1.5rem; background: rgba(255, 255, 255, 0.11);
+border: 1px solid rgba(255, 255, 255, 0.16); padding: 1rem 1.125rem;
+}
+.stat-label { font-size: 0.75rem; color: rgba(255, 228, 232, 0.82); font-weight: 500; }
+.stat-value { font-size: 1.5rem; font-weight: 900; margin-top: 0.25rem; line-height: 1.15; }
+.stat-value.gold { color: #fcd34d; }
+.stat-note { font-size: 0.6875rem; color: #6ee7b7; font-weight: 600; margin-top: 0.25rem; }
+.stat-sub { font-size: 0.6875rem; color: rgba(255, 228, 232, 0.75); margin-top: 0.25rem; }
+
+/* Секции каталога, рецептов и магазинов */
+.section-wrap { padding: 2.25rem 1rem; }
+.recipes-band {
+background: color-mix(in srgb, var(--bg-subtle) 85%, transparent);
+border-top: 1px solid var(--border-main); border-bottom: 1px solid var(--border-main);
+padding: 2.75rem 1rem;
+}
+.section-head { display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem; margin-bottom: 1.5rem; }
+.section-kicker { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--beet-600); }
+.section-kicker.herb { color: var(--herb-600); }
+.section-title { margin: 0.25rem 0 0; font-size: 1.5rem; font-weight: 900; letter-spacing: -0.02em; }
+.section-meta { display: flex; align-items: center; gap: 0.75rem; font-size: 0.8125rem; color: var(--text-soft); }
+.counter-pill { padding: 0.25rem 0.625rem; border-radius: 0.75rem; background: var(--bg-surface); border: 1px solid var(--border-main); font-weight: 600; color: var(--text-main); }
+.reset-link { color: var(--beet-600); font-weight: 600; font-size: 0.8125rem; }
+.reset-link:hover { text-decoration: underline; }
+
+/* Панель фильтров */
+.filter-panel {
+background: var(--bg-surface); border: 1px solid var(--border-main);
+border-radius: 1.5rem; padding: 1rem; margin-bottom: 1.5rem;
+box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+.filter-grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
+.search-wrap { position: relative; }
+.search-icon { position: absolute; left: 0.875rem; top: 50%; transform: translateY(-50%); color: var(--text-soft); pointer-events: none; }
+.input-control, .select-control {
+width: 100%; padding: 0.625rem 0.875rem; border-radius: 1rem;
+background: var(--bg-page); border: 1px solid var(--border-main); font-size: 0.875rem;
+}
+.input-search { padding-left: 2.5rem; }
+.pills-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin-top: 0.75rem; }
+.pill-btn {
+padding: 0.375rem 0.75rem; border-radius: 0.75rem; font-size: 0.75rem; font-weight: 600;
+background: var(--bg-page); border: 1px solid var(--border-main); color: var(--text-muted); transition: all 0.15s ease;
+}
+.pill-btn:hover { border-color: var(--beet-500); }
+.pill-btn.active { background: var(--beet-600); color: #ffffff; border-color: var(--beet-600); }
+
+/* Сетки карточек */
+.grid-products { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+.grid-recipes { display: grid; grid-template-columns: 1fr; gap: 1.25rem; }
+.grid-stores { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+
+.card-surface {
+background: var(--bg-surface); border: 1px solid var(--border-main);
+border-radius: 1.5rem; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+display: flex; flex-direction: column; transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.card-surface:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.14); }
+.card-media { position: relative; height: 10rem; background: var(--bg-subtle); overflow: hidden; cursor: pointer; }
+.card-media.recipe-media { height: 11rem; }
+.card-media img { transition: transform 0.3s ease; }
+.card-surface:hover .card-media img { transform: scale(1.04); }
+.badge-discount {
+position: absolute; top: 0.625rem; right: 0.625rem; padding: 0.125rem 0.5rem;
+border-radius: 0.5rem; background: var(--beet-600); color: #ffffff; font-size: 0.75rem; font-weight: 800;
+}
+.badge-unit {
+position: absolute; bottom: 0.625rem; left: 0.625rem; padding: 0.125rem 0.625rem;
+border-radius: 0.5rem; background: rgba(0, 0, 0, 0.65); color: #ffffff; font-size: 0.6875rem; font-weight: 600;
+}
+.card-body { padding: 1rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem; }
+.card-title { margin: 0; font-weight: 700; font-size: 1rem; line-height: 1.3; }
+.card-sub { margin: 0.25rem 0 0; font-size: 0.6875rem; color: var(--text-soft); }
+.price-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border-soft); }
+.price-old { font-size: 0.6875rem; color: var(--text-soft); text-decoration: line-through; }
+.price-now { font-size: 1.25rem; font-weight: 900; color: var(--beet-600); line-height: 1.1; }
+.btn-add {
+display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.5rem 0.75rem;
+border-radius: 0.75rem; background: var(--beet-600); color: #ffffff; font-size: 0.75rem; font-weight: 700;
+transition: background-color 0.15s ease;
+}
+.btn-add:hover { background: var(--beet-700); }
+.btn-add.added { background: var(--herb-600); }
+
+/* Подвал */
+.site-footer { background: #1c1917; color: #d6d3d1; border-top: 1px solid #292524; padding: 2rem 1rem; }
+.footer-inner { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.8125rem; }
+
+/* Модальные окна и боковая корзина */
+.modal-backdrop {
+position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+padding: 0.75rem; background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(4px);
+}
+.modal-panel {
+background: var(--bg-surface); width: 100%; max-height: 90vh; border-radius: 1.5rem;
+border: 1px solid var(--border-main); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+display: flex; flex-direction: column; overflow: hidden; animation: fadeIn 0.2s ease-out forwards;
+}
+.drawer-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(3px); }
+.cart-drawer {
+position: fixed; top: 0; right: 0; z-index: 50; height: 100%; width: 100%; max-width: 28rem;
+background: var(--bg-surface); border-left: 1px solid var(--border-main);
+box-shadow: -15px 0 35px rgba(0, 0, 0, 0.25); transform: translateX(100%);
+transition: transform 0.28s ease; display: flex; flex-direction: column;
+}
+.cart-drawer.open { transform: translateX(0); }
+
+/* Toast */
+.toast-stack {
+position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); z-index: 60;
+display: flex; flex-direction: column; gap: 0.5rem; pointer-events: none; width: 92vw; max-width: 24rem;
+}
+.toast-item {
+padding: 0.75rem 1rem; border-radius: 1rem; background: rgba(28, 25, 23, 0.95);
+color: #ffffff; font-size: 0.8125rem; font-weight: 600; text-align: center;
+box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25); transition: all 0.2s ease;
+}
+html.dark .toast-item { background: #f5f5f4; color: #1c1917; }
+
+@keyframes fadeIn {
+from { opacity: 0; transform: translateY(8px) scale(0.985); }
+to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Адаптивные точки перелома */
+@media (min-width: 640px) {
+.header-inner, .hero-inner, .section-wrap, .recipes-band, .site-footer { padding-left: 1.5rem; padding-right: 1.5rem; }
+.grid-products { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-recipes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-stores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.section-head { flex-direction: row; align-items: flex-end; }
+.sm-inline { display: inline; }
+}
+@media (max-width: 639px) {
+.sm-inline { display: none; }
+}
+@media (min-width: 768px) {
+.site-nav { display: flex; }
+.filter-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.col-search { grid-column: span 4 / span 4; }
+.col-radius { grid-column: span 2 / span 2; }
+.col-store { grid-column: span 3 / span 3; }
+.col-sort { grid-column: span 3 / span 3; }
+}
+@media (min-width: 1024px) {
+.header-inner, .hero-inner, .section-wrap, .recipes-band, .site-footer { padding-left: 2rem; padding-right: 2rem; }
+.hero-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.hero-left { grid-column: span 7 / span 7; }
+.hero-right { grid-column: span 5 / span 5; }
+.hero-title { font-size: 2.75rem; }
+.grid-products { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-recipes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-stores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lg-inline { display: inline; }
+}
+@media (max-width: 1023px) {
+.lg-inline { display: none; }
+}
+@media (min-width: 1280px) {
+.grid-products { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 </style>
 </head>
-<body class="min-h-screen flex flex-col">
-
-<!-- Шапка -->
-<header class="border-b border-zinc-800 bg-zinc-950/90 sticky top-0 z-30 backdrop-blur">
-<div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-<div class="flex items-center gap-2.5">
-<span class="text-2xl">🍺</span>
+<body>
+<!-- ШАПКА САЙТА -->
+<header class="site-header">
+<div class="max-w-7xl header-inner">
+<a href="#top" class="brand-link">
+<div class="brand-badge">Б</div>
 <div>
-<h1 class="text-lg font-bold tracking-tight text-amber-400 leading-none">ПивоРадар</h1>
-<p class="text-[11px] text-zinc-400 mt-0.5">Поиск самых выгодных цен рядом</p>
+<div class="brand-title">Борщ<span class="brand-accent">Радар</span></div>
+<div class="brand-sub">Уруссу • радиус 30 км</div>
 </div>
-</div>
+</a>
 
-<div class="flex items-center gap-2">
-<select id="citySelect" class="bg-zinc-900 border border-zinc-700 text-zinc-100 text-xs sm:text-sm rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-500">
-<option value="krasnoyarsk">Красноярск</option>
-<option value="moscow">Москва</option>
-<option value="spb">Санкт-Петербург</option>
-<option value="kazan">Казань</option>
-<option value="ufa">Уфа</option>
-</select>
-<button id="geoBtn" class="bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg transition whitespace-nowrap">
-Моё место
+<nav class="site-nav" aria-label="Навигация по разделам">
+<a href="#catalog">Продукты</a>
+<a href="#recipes">Рецепты борща</a>
+<a href="#stores">Магазины (30 км)</a>
+</nav>
+
+<div class="header-actions">
+<button id="adminBtn" type="button" class="btn-ghost" title="Личный кабинет администратора">
+<i data-lucide="shield-check" style="width:1rem;height:1rem;color:var(--beet-600);"></i>
+<span class="lg-inline">Админ</span>
 </button>
-<button id="openAdminBtn" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg transition">
-Админ
+
+<button id="themeToggleBtn" type="button" class="btn-ghost btn-icon" title="Переключить тему" aria-label="Переключить тему">
+<i id="themeIcon" data-lucide="moon" style="width:1rem;height:1rem;"></i>
+</button>
+
+<button id="refreshPricesBtn" type="button" class="btn-ghost" title="Обновить цены">
+<i id="refreshIcon" data-lucide="refresh-cw" style="width:1rem;height:1rem;color:var(--beet-600);"></i>
+<span class="sm-inline">Обновить</span>
+</button>
+
+<button id="openCartBtn" type="button" class="btn-cart">
+<i data-lucide="shopping-basket" style="width:1rem;height:1rem;"></i>
+<span>Корзина</span>
+<span id="cartBadge" class="cart-badge">0</span>
 </button>
 </div>
 </div>
 </header>
 
-<main class="max-w-6xl mx-auto w-full px-4 py-5 space-y-6 flex-1">
-
-<!-- Баннер геолокации -->
-<div id="geoBanner" class="bg-zinc-900 border border-amber-500/30 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-<div class="text-sm">
-<span class="text-amber-400 font-semibold">Геолокация:</span>
-<span id="geoStatusText" class="text-zinc-300">Разрешите доступ к местоположению, чтобы найти магазины рядом с вами.</span>
+<!-- ГЛАВНЫЙ БАННЕР -->
+<section id="top" class="hero-section">
+<div class="hero-glow"></div>
+<div class="max-w-7xl hero-inner">
+<div class="hero-grid">
+<div class="hero-left">
+<div class="hero-pill">
+<span class="pulse-dot"></span>
+<span>Республика Татарстан • пгт Уруссу и окрестности до 30 км</span>
 </div>
-<div class="flex items-center gap-2 shrink-0">
-<button id="geoAllowBtn" class="bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
-Разрешить доступ
+<h1 class="hero-title">
+Самые дешёвые продукты для <span>наваристого борща</span>
+</h1>
+<p class="hero-desc">
+Сравниваем цены в сетевых супермаркетах (Магнит, Магнит Моя цена, Пятёрочка, Монетка, КиБ, Находка), местных точках и на рынках в Уруссу, Байряке, Октябрьском и Бавлах. Нажмите на любой ингредиент, чтобы увидеть адреса и цены за единицу.
+</p>
+<div class="hero-cta-row">
+<button id="buildCheapestBorschtBtn" type="button" class="btn-gold">
+<i data-lucide="sparkles" style="width:1rem;height:1rem;"></i>
+<span>Собрать самую дешёвую корзину в 1 клик</span>
 </button>
-<button id="geoHelpBtn" class="text-xs text-zinc-400 hover:text-zinc-200 underline px-1">
-Как включить?
-</button>
+<a href="#recipes" class="btn-hero-sec">
+<i data-lucide="utensils" style="width:1rem;height:1rem;"></i>
+<span>Рецепты борща</span>
+</a>
 </div>
 </div>
 
-<!-- Карта и управление радиусом -->
-<section class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-4 space-y-4">
-<div class="flex flex-wrap items-center justify-between gap-3">
-<div>
-<h2 class="text-base font-semibold text-zinc-100">Карта магазинов</h2>
-<p id="statsLine" class="text-xs text-zinc-400 mt-0.5">Загрузка данных...</p>
+<div class="hero-right stats-grid">
+<div class="stat-card">
+<div class="stat-label">Минимальный набор на борщ</div>
+<div id="minBorschtCost" class="stat-value gold">— ₽</div>
+<div id="borschtSavingsNote" class="stat-note">Экономия до — ₽</div>
 </div>
-
-<div class="flex items-center gap-1.5 bg-zinc-950 p-1 rounded-xl border border-zinc-800">
-<span class="text-xs text-zinc-400 px-2">Радиус:</span>
-<button data-radius="1" class="radius-btn px-3 py-1 rounded-lg text-xs font-semibold transition">1 км</button>
-<button data-radius="3" class="radius-btn px-3 py-1 rounded-lg text-xs font-semibold transition">3 км</button>
-<button data-radius="5" class="radius-btn px-3 py-1 rounded-lg text-xs font-semibold transition">5 км</button>
-<button data-radius="10" class="radius-btn px-3 py-1 rounded-lg text-xs font-semibold transition">10 км</button>
+<div class="stat-card">
+<div class="stat-label">Точек в радиусе 30 км</div>
+<div id="storesCountStat" class="stat-value">11</div>
+<div class="stat-sub">Сети + локальные точки</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Ингредиентов в базе</div>
+<div id="ingredientsCountStat" class="stat-value">12</div>
+<div class="stat-sub">С ценой за ед. продажи</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">Обновление цен</div>
+<div id="lastUpdatedStat" class="stat-value" style="font-size:1.125rem;padding-top:0.25rem;">Сегодня</div>
+<div class="stat-sub">Мониторинг акций и каталогов</div>
 </div>
 </div>
-
-<div id="map"></div>
+</div>
+</div>
 </section>
 
-<!-- Топ-10 сортов пива -->
-<section class="space-y-4">
-<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-<h2 class="text-lg font-bold text-zinc-100">Топ-10 сортов пива в радиусе</h2>
-
-<div class="flex flex-wrap items-center gap-2">
-<div class="flex bg-zinc-900 border border-zinc-800 rounded-lg p-0.5 text-xs">
-<button data-filter="all" class="filter-btn px-2.5 py-1.5 rounded-md font-medium transition">Все</button>
-<button data-filter="promo" class="filter-btn px-2.5 py-1.5 rounded-md font-medium transition">По акции</button>
-<button data-filter="na" class="filter-btn px-2.5 py-1.5 rounded-md font-medium transition">Безалкогольное 0.0%</button>
+<!-- КАТАЛОГ ИНГРЕДИЕНТОВ И ФИЛЬТРЫ -->
+<section id="catalog" class="max-w-7xl section-wrap">
+<div class="section-head">
+<div>
+<div class="section-kicker">
+<i data-lucide="search" style="width:0.875rem;height:0.875rem;"></i>
+<span>Поисковик по ингредиентам</span>
+</div>
+<h2 class="section-title">Ингредиенты для борща — от самых дешёвых</h2>
+</div>
+<div class="section-meta">
+<span id="foundCountLabel" class="counter-pill">Найдено: 12</span>
+<button id="resetFiltersBtn" type="button" class="reset-link">Сбросить фильтры</button>
+</div>
 </div>
 
-<select id="sortSelect" class="bg-zinc-900 border border-zinc-800 text-zinc-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-500">
-<option value="price">Сначала дешевле</option>
-<option value="distance">Сначала ближе</option>
-<option value="name">По названию</option>
+<!-- Панель поиска и фильтров -->
+<div class="filter-panel">
+<div class="filter-grid">
+<div class="col-search search-wrap">
+<i data-lucide="search" class="search-icon" style="width:1rem;height:1rem;"></i>
+<input id="searchInput" type="text" placeholder="Поиск: свёкла, капуста, говядина, сметана..." class="input-control input-search" />
+</div>
+
+<div class="col-radius">
+<select id="radiusSelect" class="select-control" aria-label="Радиус от Уруссу">
+<option value="30">Радиус: до 30 км</option>
+<option value="5">Только Уруссу (до 5 км)</option>
+<option value="15">До 15 км (Уруссу и рядом)</option>
+<option value="25">До 25 км</option>
+</select>
+</div>
+
+<div class="col-store">
+<select id="storeFilterSelect" class="select-control" aria-label="Фильтр по магазину">
+<option value="ALL">Все магазины и рынки</option>
+</select>
+</div>
+
+<div class="col-sort">
+<select id="sortSelect" class="select-control" aria-label="Сортировка">
+<option value="price_asc">Сначала самые дешёвые</option>
+<option value="price_desc">Сначала дороже</option>
+<option value="discount_desc">Максимальная скидка</option>
+<option value="distance_asc">Ближайшие к Уруссу</option>
 </select>
 </div>
 </div>
 
-<div id="beerGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-</section>
-
-<!-- Закуски к пиву -->
-<section class="space-y-4 pt-2">
-<div>
-<h2 class="text-lg font-bold text-zinc-100">Закуски к пиву</h2>
-<p class="text-xs text-zinc-400">Нажмите на карточку, чтобы открыть пошаговый рецепт</p>
+<div id="quickChips" class="pills-row"></div>
 </div>
-<div id="snackGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-</section>
-</main>
 
-<footer class="border-t border-zinc-800 py-4 text-center text-xs text-zinc-500 mt-8">
-ПивоРадар — демонстрационные цены в рублях. Чрезмерное употребление алкоголя вредит вашему здоровью.
+<!-- Сетка карточек ингредиентов -->
+<div id="productsGrid" class="grid-products"></div>
+
+<!-- Пустое состояние -->
+<div id="emptyProductsState" class="hidden" style="text-align:center;padding:3rem 1rem;background:var(--bg-surface);border-radius:1.5rem;border:1px solid var(--border-main);margin-top:1rem;">
+<div style="width:3rem;height:3rem;border-radius:9999px;background:var(--beet-50);color:var(--beet-600);display:flex;align-items:center;justify-content:center;margin:0 auto 0.75rem;">
+<i data-lucide="package-search" style="width:1.5rem;height:1.5rem;"></i>
+</div>
+<h3 style="margin:0 0 0.25rem;font-weight:700;font-size:1.125rem;">Подходящих товаров не найдено</h3>
+<p style="margin:0 0 1rem;font-size:0.875rem;color:var(--text-soft);">Попробуйте увеличить радиус поиска до 30 км или сбросить фильтр магазина.</p>
+<button id="emptyResetBtn" type="button" class="btn-cart" style="margin:0 auto;">Показать все ингредиенты</button>
+</div>
+</section>
+
+<!-- РЕЦЕПТЫ БОРЩА -->
+<section id="recipes" class="recipes-band">
+<div class="max-w-7xl">
+<div class="section-head">
+<div>
+<div class="section-kicker herb">
+<i data-lucide="chef-hat" style="width:0.875rem;height:0.875rem;"></i>
+<span>Кулинарная книга</span>
+</div>
+<h2 class="section-title">Интересные рецепты борща</h2>
+<p style="margin:0.25rem 0 0;font-size:0.875rem;color:var(--text-soft);">Откройте рецепт, чтобы посмотреть шаги приготовления и добавить нужные продукты в корзину по лучшим ценам.</p>
+</div>
+</div>
+
+<div id="recipesGrid" class="grid-recipes"></div>
+</div>
+</section>
+
+<!-- МАГАЗИНЫ В РАДИУСЕ 30 КМ -->
+<section id="stores" class="max-w-7xl section-wrap">
+<div class="section-head">
+<div>
+<div class="section-kicker">
+<i data-lucide="map-pin" style="width:0.875rem;height:0.875rem;"></i>
+<span>География поиска</span>
+</div>
+<h2 class="section-title">Магазины и точки в радиусе 30 км от Уруссу</h2>
+<p style="margin:0.25rem 0 0;font-size:0.875rem;color:var(--text-soft);">Федеральные сети, локальные магазины и рынки с указанием адреса и расстояния от центра пгт Уруссу.</p>
+</div>
+</div>
+
+<div id="storesGrid" class="grid-stores"></div>
+</section>
+
+<!-- ПОДВАЛ -->
+<footer class="site-footer">
+<div class="max-w-7xl footer-inner">
+<div style="display:flex;align-items:center;gap:0.625rem;">
+<span class="brand-badge" style="width:2rem;height:2rem;border-radius:0.75rem;font-size:0.95rem;">Б</span>
+<div>
+<div style="font-weight:700;color:#ffffff;">БорщРадар: Уруссу & 30 км</div>
+<div style="color:#a8a29e;font-size:0.75rem;">Справочный агрегатор цен на продукты для борща</div>
+</div>
+</div>
+<div style="text-align:center;">
+<div style="color:#a8a29e;font-size:0.75rem;">Республика Татарстан • пгт Уруссу, с. Байряка, г. Октябрьский, г. Бавлы</div>
+</div>
+</div>
 </footer>
 
-<!-- Модалка пива -->
-<div id="beerModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop" data-modal="beerModal">
-<div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto relative">
-<button class="close-modal absolute top-3 right-3 bg-zinc-950/80 hover:bg-zinc-800 text-zinc-300 w-8 h-8 rounded-full flex items-center justify-center z-10" data-close="beerModal">✕</button>
-<div id="beerModalContent"></div>
+<!-- МОДАЛЬНОЕ ОКНО ДЕТАЛЕЙ ИНГРЕДИЕНТА -->
+<div id="ingredientModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ingModalTitle">
+<div class="modal-panel max-w-2xl">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid var(--border-main);">
+<div style="display:flex;align-items:center;gap:0.75rem;min-width:0;">
+<img id="ingModalImg" src="" alt="" style="width:3.5rem;height:3.5rem;border-radius:0.75rem;object-fit:cover;background:var(--bg-subtle);flex-shrink:0;" />
+<div class="min-w-0">
+<h3 id="ingModalTitle" class="truncate" style="margin:0;font-weight:800;font-size:1.125rem;"></h3>
+<p id="ingModalSubtitle" style="margin:0.125rem 0 0;font-size:0.75rem;color:var(--text-soft);"></p>
 </div>
 </div>
-
-<!-- Модалка рецепта -->
-<div id="recipeModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop" data-modal="recipeModal">
-<div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto relative">
-<button class="close-modal absolute top-3 right-3 bg-zinc-950/80 hover:bg-zinc-800 text-zinc-300 w-8 h-8 rounded-full flex items-center justify-center z-10" data-close="recipeModal">✕</button>
-<div id="recipeModalContent"></div>
-</div>
-</div>
-
-<!-- Модалка помощи по геолокации -->
-<div id="geoHelpModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop" data-modal="geoHelpModal">
-<div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 relative space-y-3">
-<button class="close-modal absolute top-3 right-3 text-zinc-400 hover:text-zinc-200" data-close="geoHelpModal">✕</button>
-<h3 class="text-base font-bold text-amber-400">Как включить геолокацию на телефоне</h3>
-<div class="text-sm text-zinc-300 space-y-2">
-<p><b>Android (Chrome):</b> Нажмите на значок замка/настроек слева от адреса сайта → «Разрешения» → «Местоположение» → «Разрешить».</p>
-<p><b>iPhone (Safari):</b> «Настройки» → «Конфиденциальность и безопасность» → «Службы геолокации» → «Сайты Safari» → «При использовании».</p>
-</div>
-<button class="close-modal w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold py-2 rounded-lg text-sm" data-close="geoHelpModal">Понятно</button>
-</div>
-</div>
-
-<!-- Модалка админки -->
-<div id="adminModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop" data-modal="adminModal">
-<div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 relative">
-<button class="close-modal absolute top-3 right-3 text-zinc-400 hover:text-zinc-200" data-close="adminModal">✕</button>
-
-<!-- Экран входа -->
-<div id="adminLoginView" class="space-y-4">
-<h3 class="text-lg font-bold text-amber-400">Личный кабинет администратора</h3>
-<div class="space-y-2.5">
-<input id="adminLoginInput" type="text" placeholder="Логин" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
-<input id="adminPassInput" type="password" placeholder="Пароль" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-amber-500" />
-</div>
-<p id="adminError" class="text-xs text-red-400 hidden">Неверный логин или пароль</p>
-<button id="adminSubmitBtn" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold py-2 rounded-lg text-sm transition">
-Войти
+<button id="closeIngModalBtn" type="button" class="btn-ghost btn-icon" aria-label="Закрыть">
+<i data-lucide="x" style="width:1.25rem;height:1.25rem;"></i>
 </button>
 </div>
 
-<!-- Панель статистики -->
-<div id="adminDashboardView" class="hidden space-y-4">
-<div class="flex items-center justify-between pr-6">
-<h3 class="text-lg font-bold text-amber-400">Статистика ПивоРадар</h3>
-<span class="text-[11px] bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full">Онлайн</span>
-</div>
+<div id="ingModalBody" style="padding:1rem 1.25rem;overflow-y:auto;display:flex;flex-direction:column;gap:0.75rem;"></div>
 
-<div class="grid grid-cols-2 gap-3">
-<div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
-<div class="text-xs text-zinc-400">Уникальных пользователей</div>
-<div id="statUniqueUsers" class="text-2xl font-bold text-amber-400 mt-1">0</div>
+<div style="padding:0.875rem 1.25rem;background:var(--bg-subtle);border-top:1px solid var(--border-main);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;font-size:0.75rem;color:var(--text-soft);">
+<span>Цены указаны за единицу продажи, указанную в карточке товара.</span>
+<button id="ingModalDoneBtn" type="button" class="btn-cart" style="padding:0.5rem 1rem;">Готово</button>
 </div>
-<div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
-<div class="text-xs text-zinc-400">Визитов сегодня</div>
-<div id="statTodayVisits" class="text-2xl font-bold text-zinc-100 mt-1">0</div>
-</div>
-<div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
-<div class="text-xs text-zinc-400">Всего сессий</div>
-<div id="statTotalSessions" class="text-2xl font-bold text-zinc-100 mt-1">0</div>
-</div>
-<div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
-<div class="text-xs text-zinc-400">Средний радиус</div>
-<div id="statAvgRadius" class="text-2xl font-bold text-zinc-100 mt-1">5 км</div>
 </div>
 </div>
 
-<div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
-<div class="text-xs text-zinc-400 mb-2">Последние посещения</div>
-<ul id="statRecentVisits" class="space-y-1.5 text-xs text-zinc-300 max-h-36 overflow-y-auto"></ul>
-</div>
-
-<div class="flex gap-2">
-<button id="simulateUserBtn" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-medium py-2 rounded-lg transition">
-Симулировать нового пользователя
+<!-- МОДАЛЬНОЕ ОКНО РЕЦЕПТА -->
+<div id="recipeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="recipeModalTitle">
+<div class="modal-panel max-w-2xl">
+<div style="position:relative;height:13rem;background:var(--bg-subtle);flex-shrink:0;">
+<img id="recipeModalImg" src="" alt="" class="w-full h-full object-cover" />
+<div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(0,0,0,0.75), transparent);"></div>
+<button id="closeRecipeModalBtn" type="button" class="btn-ghost btn-icon" style="position:absolute;top:0.75rem;right:0.75rem;background:rgba(255,255,255,0.92);color:#1c1917;" aria-label="Закрыть рецепт">
+<i data-lucide="x" style="width:1.25rem;height:1.25rem;"></i>
 </button>
-<button id="adminLogoutBtn" class="px-4 bg-red-500/20 hover:bg-red-500/30 text-red-300 text-xs font-medium py-2 rounded-lg transition">
-Выйти
+<div style="position:absolute;bottom:0.75rem;left:1.25rem;right:1.25rem;color:#ffffff;">
+<div id="recipeModalMeta" style="font-size:0.75rem;font-weight:600;color:#fcd34d;margin-bottom:0.125rem;"></div>
+<h3 id="recipeModalTitle" style="margin:0;font-size:1.25rem;font-weight:900;"></h3>
+</div>
+</div>
+
+<div id="recipeModalBody" style="padding:1.25rem;overflow-y:auto;display:flex;flex-direction:column;gap:1.25rem;"></div>
+
+<div style="padding:0.875rem 1.25rem;background:var(--bg-subtle);border-top:1px solid var(--border-main);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
+<div>
+<div style="font-size:0.75rem;color:var(--text-soft);">Примерная стоимость набора по min ценам:</div>
+<div id="recipeModalCost" style="font-size:1.125rem;font-weight:900;color:var(--beet-600);">— ₽</div>
+</div>
+<button id="addRecipeToCartBtn" type="button" class="btn-cart" style="padding:0.625rem 1.125rem;font-size:0.875rem;">
+<i data-lucide="shopping-bag" style="width:1rem;height:1rem;"></i>
+<span>Добавить ингредиенты в корзину</span>
 </button>
 </div>
 </div>
 </div>
+
+<!-- МОДАЛЬНОЕ ОКНО ЛИЧНОГО КАБИНЕТА АДМИНИСТРАТОРА -->
+<div id="adminModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+<div class="modal-panel max-w-md">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid var(--border-main);">
+<div style="display:flex;align-items:center;gap:0.5rem;">
+<i data-lucide="shield-check" style="width:1.25rem;height:1.25rem;color:var(--beet-600);"></i>
+<h3 id="adminModalTitle" style="margin:0;font-weight:800;font-size:1.125rem;">Кабинет администратора</h3>
 </div>
+<button id="closeAdminModalBtn" type="button" class="btn-ghost btn-icon" aria-label="Закрыть кабинет">
+<i data-lucide="x" style="width:1.25rem;height:1.25rem;"></i>
+</button>
+</div>
+
+<!-- Форма входа -->
+<form id="adminLoginForm" style="padding:1.25rem;display:flex;flex-direction:column;gap:0.875rem;">
+<p style="margin:0;font-size:0.8125rem;color:var(--text-soft);">Введите логин и пароль администратора для просмотра статистики пользователей.</p>
+<div>
+<label for="adminLoginInput" style="display:block;font-size:0.75rem;font-weight:600;margin-bottom:0.25rem;color:var(--text-muted);">Логин</label>
+<input id="adminLoginInput" type="text" autocomplete="username" required placeholder="admin" class="input-control" />
+</div>
+<div>
+<label for="adminPasswordInput" style="display:block;font-size:0.75rem;font-weight:600;margin-bottom:0.25rem;color:var(--text-muted);">Пароль</label>
+<input id="adminPasswordInput" type="password" autocomplete="current-password" required placeholder="••••••" class="input-control" />
+</div>
+<div id="adminLoginError" class="hidden" style="font-size:0.75rem;font-weight:600;color:var(--beet-600);background:var(--beet-50);padding:0.5rem 0.75rem;border-radius:0.75rem;"></div>
+<button id="adminLoginSubmitBtn" type="submit" class="btn-cart w-full" style="justify-content:center;padding:0.625rem 1rem;font-size:0.875rem;">Войти в кабинет</button>
+</form>
+
+<!-- Панель администратора (общий счётчик посещений скрыт) -->
+<div id="adminDashboard" class="hidden" style="padding:1.25rem;overflow-y:auto;display:flex;flex-direction:column;gap:1rem;">
+<div style="display:flex;align-items:center;justify-content:space-between;background:var(--beet-50);padding:0.625rem 0.875rem;border-radius:0.75rem;font-size:0.75rem;">
+<span>Сессия: <strong>admin</strong></span>
+<button id="adminLogoutBtn" type="button" style="color:var(--beet-600);font-weight:700;text-decoration:underline;">Выйти из кабинета</button>
+</div>
+
+<!-- Индикатор уникальных пользователей и корзины (общий счётчик посещений скрыт) -->
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.75rem;">
+<div style="padding:0.875rem;border-radius:1rem;background:var(--bg-subtle);border:1px solid var(--border-main);">
+<div style="font-size:0.75rem;color:var(--text-soft);">Уникальных пользователей</div>
+<div id="adminUniqueUsersVal" style="font-size:1.5rem;font-weight:900;color:var(--beet-600);margin-top:0.25rem;">0</div>
+<div style="font-size:0.6875rem;color:var(--text-soft);margin-top:0.25rem;">По ID устройства/браузера</div>
+</div>
+<div style="padding:0.875rem;border-radius:1rem;background:var(--bg-subtle);border:1px solid var(--border-main);">
+<div style="font-size:0.75rem;color:var(--text-soft);">Товаров в корзине</div>
+<div id="adminCartItemsVal" style="font-size:1.5rem;font-weight:900;margin-top:0.25rem;">0</div>
+<div id="adminCartSumVal" style="font-size:0.6875rem;color:var(--herb-600);font-weight:600;margin-top:0.25rem;">Сумма: 0 ₽</div>
+</div>
+</div>
+
+<!-- Журнал последних визитов -->
+<div style="border:1px solid var(--border-main);border-radius:1rem;padding:0.75rem;">
+<div style="font-size:0.75rem;font-weight:700;margin-bottom:0.5rem;">Последние визиты</div>
+<div id="adminVisitsLog" style="max-height:9rem;overflow-y:auto;display:flex;flex-direction:column;gap:0.375rem;font-size:0.75rem;color:var(--text-muted);"></div>
+</div>
+
+<!-- Подтверждение сброса счётчиков без confirm() -->
+<div id="adminResetConfirmBox" class="hidden" style="padding:0.75rem;border-radius:1rem;background:var(--beet-50);border:1px solid var(--beet-500);font-size:0.75rem;">
+<div style="font-weight:700;margin-bottom:0.5rem;">Сбросить счётчик уникальных пользователей и журнал визитов?</div>
+<div style="display:flex;gap:0.5rem;">
+<button id="adminConfirmResetBtn" type="button" class="btn-cart" style="padding:0.375rem 0.75rem;font-size:0.75rem;">Да, сбросить</button>
+<button id="adminCancelResetBtn" type="button" class="btn-ghost" style="padding:0.375rem 0.75rem;font-size:0.75rem;">Отмена</button>
+</div>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+<button id="adminSimulateVisitBtn" type="button" class="btn-ghost flex-1" style="justify-content:center;">Симулировать новый визит</button>
+<button id="adminResetStatsBtn" type="button" class="btn-ghost" style="color:var(--beet-600);border-color:var(--beet-500);">Сбросить счётчики</button>
+</div>
+</div>
+</div>
+</div>
+
+<!-- БОКОВАЯ ПАНЕЛЬ КОРЗИНЫ -->
+<div id="cartBackdrop" class="drawer-backdrop hidden"></div>
+<aside id="cartDrawer" class="cart-drawer" aria-label="Корзина борща">
+<div style="display:flex;align-items:center;justify-content:space-between;padding:1rem 1.25rem;border-bottom:1px solid var(--border-main);">
+<div style="display:flex;align-items:center;gap:0.5rem;">
+<i data-lucide="shopping-basket" style="width:1.25rem;height:1.25rem;color:var(--beet-600);"></i>
+<h3 style="margin:0;font-weight:800;font-size:1.125rem;">Корзина борща</h3>
+</div>
+<button id="closeCartBtn" type="button" class="btn-ghost btn-icon" aria-label="Закрыть корзину">
+<i data-lucide="x" style="width:1.25rem;height:1.25rem;"></i>
+</button>
+</div>
+
+<div style="padding:0.75rem 1.25rem;background:var(--beet-50);border-bottom:1px solid var(--border-main);display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+<span style="font-size:0.75rem;font-weight:600;color:var(--beet-700);">Хотите собрать самый выгодный набор?</span>
+<button id="drawerCheapestBtn" type="button" style="font-size:0.75rem;font-weight:700;background:var(--beet-600);color:#ffffff;padding:0.375rem 0.625rem;border-radius:0.5rem;">Автоподбор</button>
+</div>
+
+<div id="cartItemsContainer" class="flex-1" style="padding:1rem 1.25rem;overflow-y:auto;display:flex;flex-direction:column;gap:1rem;"></div>
+
+<div id="cartFooter" class="hidden" style="padding:1rem 1.25rem;border-top:1px solid var(--border-main);background:var(--bg-subtle);display:flex;flex-direction:column;gap:0.75rem;">
+<div style="display:flex;flex-direction:column;gap:0.25rem;font-size:0.875rem;">
+<div style="display:flex;justify-content:space-between;color:var(--text-soft);">
+<span>Экономия на акциях и min ценах:</span>
+<span id="cartSavings" style="font-weight:700;color:var(--herb-600);">0 ₽</span>
+</div>
+<div style="display:flex;justify-content:space-between;font-size:1.125rem;font-weight:900;padding-top:0.25rem;border-top:1px solid var(--border-main);">
+<span>Итого:</span>
+<span id="cartTotal" style="color:var(--beet-600);">0 ₽</span>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.5rem;">
+<button id="copyCartBtn" type="button" class="btn-ghost" style="justify-content:center;padding:0.625rem 0.75rem;">
+<i data-lucide="copy" style="width:1rem;height:1rem;"></i>
+<span>Скопировать список</span>
+</button>
+<button id="clearCartBtn" type="button" class="btn-ghost" style="justify-content:center;padding:0.625rem 0.75rem;color:var(--beet-600);border-color:var(--beet-500);">
+<i data-lucide="trash-2" style="width:1rem;height:1rem;"></i>
+<span>Очистить</span>
+</button>
+</div>
+</div>
+</aside>
+
+<!-- КОНТЕЙНЕР УВЕДОМЛЕНИЙ -->
+<div id="toastContainer" class="toast-stack"></div>
 
 <script>
-const CITIES = {
-krasnoyarsk: { name: 'Красноярск', lat: 56.0153, lng: 92.8932 },
-moscow: { name: 'Москва', lat: 55.7558, lng: 37.6173 },
-spb: { name: 'Санкт-Петербург', lat: 59.9343, lng: 30.3351 },
-kazan: { name: 'Казань', lat: 55.7961, lng: 49.1064 },
-ufa: { name: 'Уфа', lat: 54.7388, lng: 55.9721 }
+// =========================================================================
+// 1. БЕЗОПАСНЫЕ ОБЁРТКИ ДЛЯ STORAGE И ИКОНОК
+// =========================================================================
+const memoryStorage = {};
+
+function safeStorageGet(key) {
+try {
+return window.localStorage.getItem(key);
+} catch (e) {
+return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : null;
+}
+}
+
+function safeStorageSet(key, value) {
+const str = String(value);
+memoryStorage[key] = str;
+try {
+window.localStorage.setItem(key, str);
+} catch (e) {
+// Игнорируем ошибку доступа к localStorage в строгом режиме
+}
+}
+
+function ensureIcons() {
+try {
+if (window.lucide && typeof window.lucide.createIcons === 'function') {
+window.lucide.createIcons();
+}
+} catch (e) {
+// Безопасный пропуск при отсутствии сети или CDN
+}
+
+document.querySelectorAll('[data-lucide]').forEach((el) => {
+if (el.tagName && el.tagName.toLowerCase() === 'svg') return;
+if (el.querySelector('svg')) return;
+const name = el.getAttribute('data-lucide') || '';
+const svgNS = 'http://www.w3.org/2000/svg';
+const svg = document.createElementNS(svgNS, 'svg');
+svg.setAttribute('viewBox', '0 0 24 24');
+svg.setAttribute('width', el.style.width || '16');
+svg.setAttribute('height', el.style.height || '16');
+svg.setAttribute('fill', 'none');
+svg.setAttribute('stroke', 'currentColor');
+svg.setAttribute('stroke-width', '2');
+svg.setAttribute('stroke-linecap', 'round');
+svg.setAttribute('stroke-linejoin', 'round');
+svg.style.display = 'inline-block';
+svg.style.verticalAlign = 'middle';
+
+const addPath = (d) => {
+const p = document.createElementNS(svgNS, 'path');
+p.setAttribute('d', d);
+svg.appendChild(p);
+};
+const addCircle = (cx, cy, r) => {
+const c = document.createElementNS(svgNS, 'circle');
+c.setAttribute('cx', cx);
+c.setAttribute('cy', cy);
+c.setAttribute('r', r);
+svg.appendChild(c);
 };
 
-const BEERS = [
-{ id: 'b1', name: 'Балтика №7 Экспортное', style: 'Лагер', volume: '0.45 л', abv: 5.4, ibu: 14, temp: '4–6 °C', basePrice: 69, promo: true, na: false, img: 'https://images.unsplash.com/photo-1608270586620-248524c67de9?w=400&q=70', imgLg: 'https://images.unsplash.com/photo-1608270586620-248524c67de9?w=600&q=75', desc: 'Классический золотистый лагер с мягкой солодовой сладостью и чистым освежающим послевкусием. Идеально ложится в тёплый вечер с хрустящими гренками.', pair: 'Чесночные гренки, фисташки, чипсы' },
-{ id: 'b2', name: 'Жигулёвское Барное', style: 'Светлый лагер', volume: '0.45 л', abv: 4.9, ibu: 18, temp: '4–7 °C', basePrice: 64, promo: true, na: false, img: 'https://images.unsplash.com/photo-1535958636474-b021ee887b13?w=400&q=70', imgLg: 'https://images.unsplash.com/photo-1535958636474-b021ee887b13?w=600&q=75', desc: 'Насыщенный вкус с лёгкой травянистой горчинкой жатецкого хмеля и плотной кремовой пеной. Проверенная временем классика на каждый день.', pair: 'Сушёная рыба, сырные палочки, сухарики' },
-{ id: 'b3', name: 'Kozel Темный', style: 'Тёмный лагер', volume: '0.45 л', abv: 3.2, ibu: 15, temp: '6–8 °C', basePrice: 79, promo: false, na: false, img: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=400&q=70', imgLg: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=600&q=75', desc: 'Бархатистое тёмное пиво с нотами жжёной карамели, кофе и тёмного солода. Пьётся удивительно легко благодаря низкой крепости.', pair: 'Крылышки BBQ, колбаски на гриле' },
-{ id: 'b4', name: 'Hoegaarden White', style: 'Витбир', volume: '0.47 л', abv: 4.9, ibu: 13, temp: '5–7 °C', basePrice: 95, promo: true, na: false, img: 'https://images.unsplash.com/photo-1518176258769-f227c798150e?w=400&q=70', imgLg: 'https://images.unsplash.com/photo-1518176258769-f227c798150e?w=600&q=75', desc: 'Нефильтрованное пшеничное с ярким ароматом апельсиновой цедры и кориандра. Освежающее, лёгкое и слегка туманное в бокале.', pair: 'Креветки в чесноке, кольца кальмара' },
-{ id: 'b5', name: 'Балтика 0 Пшеничное', style: 'Безалкогольное', volume: '0.45 л', abv: 0.0, ibu: 10, temp: '3–6 °C', basePrice: 59, promo: true, na: true, img: 'https://images.unsplash.com/photo-1575037614876-c38a4d44f5b8?w=400&q=70', imgLg: 'https://images.unsplash.com/photo-1575037614876-c38a4d44f5b8?w=600&q=75', desc: 'Освежающее безалкогольное пшеничное с мягкими бананово-цитрусовыми оттенками. Отличный вариант, если за рулём или на прогулке.', pair: 'Фисташки, начос, сырная тарелка' },
-{ id: 'b6', name: 'Heineken 0.0', style: 'Безалкогольный лагер', volume: '0.43 л', abv: 0.0, ibu: 19, temp: '3–5 °C', basePrice: 74, promo: false, na: true, img: 'https://images.unsplash.com/photo-1618885472179-5e474019f2a9?w=400&q=70', imgLg: 'https://images.unsplash.com/photo-1618885472179-5e474019f2a9?w=600&q=75', desc: 'Сбалансированный безалкогольный лагер с узнаваемой мягкой горчинкой и фруктовыми нотами. Сохраняет характер классического лагера.', pair: 'Луковые кольца, гренки с сыром' },
-{ id: 'b7', name: 'Волковская IPA', style: 'India Pale Ale', volume: '0.45 л', abv: 5.9, ibu: 55, temp: '7–9 °C', basePrice: 89, promo: false, na: false, img: 'https://images.unsplash.com/photo-1566633806327-68e152aaf26d?w=400&q=70', imgLg: 'https://images.unsplash.com/photo-1566633806327-68e152aaf26d?w=600&q=75', desc: 'Яркий цитрусово-хвойный аромат с выраженной хмелевой горечью. Создано для тех, кто любит насыщенный крафтовый характер.', pair: 'Острые крылышки, бургеры, копчёный сыр' },
-{ id: 'b8', name: 'Старый Мельник из Бочонка', style: 'Мягкий лагер', volume: '0.45 л', abv: 4.3, ibu: 12, temp: '4–6 °C', basePrice: 67, promo: false, na: false, img: 'https://images.unsplash.com/photo-1584225064785-c62a8b43d148?w=400&q=70', imgLg: 'https://images.unsplash.com/photo-1584225064785-c62a8b43d148?w=600&q=75', desc: 'Очень мягкое и питкое светлое пиво с лёгким солодовым ароматом без резкой горечи. Хорошо подходит для большой компании.', pair: 'Сухарики, чипсы, колбасная нарезка' },
-{ id: 'b9', name: 'Spaten Münchner Hell', style: 'Мюнхенский хеллес', volume: '0.5 л', abv: 5.2, ibu: 21, temp: '5–7 °C', basePrice: 129, promo: true, na: false, img: 'https://images.unsplash.com/photo-1559526324-593bc073d938?w=400&q=70', imgLg: 'https://images.unsplash.com/photo-1559526324-593bc073d938?w=600&q=75', desc: 'Эталонный баварский хеллес с чистым вкусом отборного солода и деликатным хмелевым балансом. Настоящая классика Мюнхена.', pair: 'Баварские колбаски, брецель, картофель фри' },
-{ id: 'b10', name: 'Clausthaler Original', style: 'Безалкогольное', volume: '0.5 л', abv: 0.0, ibu: 20, temp: '4–6 °C', basePrice: 115, promo: false, na: true, img: 'https://images.unsplash.com/photo-1571613316887-6f8d5cbf7ef7?w=400&q=70', imgLg: 'https://images.unsplash.com/photo-1571613316887-6f8d5cbf7ef7?w=600&q=75', desc: 'Насыщенный немецкий безалкогольный лагер, сваренный по технологии прерванного брожения. Приятная горчинка и полноценное тело.', pair: 'Сырные шарики, орехи, оливки' }
+if (name === 'x') {
+addPath('M18 6L6 18M6 6l12 12');
+} else if (name === 'search') {
+addCircle('11', '11', '8');
+addPath('M21 21l-4.35-4.35');
+} else if (name === 'plus') {
+addPath('M12 5v14M5 12h14');
+} else if (name === 'check') {
+addPath('M20 6L9 17l-5-5');
+} else if (name === 'map-pin') {
+addPath('M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z');
+addCircle('12', '10', '3');
+} else if (name === 'shopping-basket' || name === 'shopping-bag') {
+addPath('M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z');
+addPath('M3 6h18');
+} else if (name === 'moon' || name === 'sun') {
+addCircle('12', '12', '5');
+addPath('M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42');
+} else if (name === 'refresh-cw') {
+addPath('M23 4v6h-6M1 20v-6h6');
+addPath('M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15');
+} else if (name === 'shield-check') {
+addPath('M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z');
+addPath('M9 12l2 2 4-4');
+} else if (name === 'trash-2') {
+addPath('M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2');
+} else if (name === 'copy') {
+addPath('M20 9h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2z');
+addPath('M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1');
+} else {
+addCircle('12', '12', '8');
+}
+
+el.innerHTML = '';
+el.appendChild(svg);
+});
+}
+
+// =========================================================================
+// 2. МГНОВЕННЫЕ ТЕМАТИЧЕСКИЕ SVG-ЗАГЛУШКИ И ЗАЩИТА ИЗОБРАЖЕНИЙ
+// =========================================================================
+function getSmartFallback(label, accentHex) {
+const safeLabel = String(label || 'Продукт').replace(/[<>&"]/g, '').slice(0, 26);
+const color = /^#[0-9a-fA-F]{6}latex
+/.test(accentHex || '') ? accentHex : '#be123c'; const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320"&gt; &lt;defs&gt; &lt;linearGradient id="g" x1="0" y1="0" x2="1" y2="1"&gt; &lt;stop offset="0%" stop-color="
+
+{color}" stop-opacity="0.22"/>
+<stop offset="100%" stop-color="#1c1917" stop-opacity="0.92"/>
+</linearGradient>
+</defs>
+<rect width="480" height="320" fill="#1c1917"/>
+<rect width="480" height="320" fill="url(#g)"/>
+<circle cx="240" cy="126" r="54" fill="latex
+{color}" fill-opacity="0.32" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/&gt; &lt;circle cx="240" cy="126" r="22" fill="#ffffff" fill-opacity="0.9"/&gt; &lt;text x="240" y="216" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="22" font-weight="800"&gt;
+
+{safeLabel}</text>
+<text x="240" y="248" text-anchor="middle" fill="#e7e5e4" font-family="system-ui,sans-serif" font-size="13">БорщРадар • Уруссу & 30 км</text>
+</svg>`;
+return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+}
+
+function handleImgError(imgEl, fallbackSrc) {
+if (!imgEl || imgEl.dataset.fallbackApplied === '1') return;
+imgEl.dataset.fallbackApplied = '1';
+imgEl.src = fallbackSrc || getSmartFallback(imgEl.alt || 'БорщРадар', '#be123c');
+}
+
+// =========================================================================
+// 3. БАЗА МАГАЗИНОВ В РАДИУСЕ 30 КМ ОТ ЦЕНТРА УРУССУ
+// =========================================================================
+const STORES = [
+{
+id: 'magnit-urussu-pushkina',
+name: 'Магнит у дома',
+chain: 'Магнит',
+settlement: 'пгт Уруссу',
+address: 'ул. Пушкина, д. 24',
+distanceKm: 0.6,
+hours: '08:00 – 22:00',
+type: 'Федеральная сеть',
+url: 'https://magnit.ru',
+mapQuery: 'Магнит Уруссу Пушкина 24'
+},
+{
+id: 'magnit-moya-cena-urussu',
+name: 'Магнит Моя цена',
+chain: 'Магнит Моя цена',
+settlement: 'пгт Уруссу',
+address: 'ул. Ленина, д. 42',
+distanceKm: 1.1,
+hours: '08:00 – 22:00',
+type: 'Дискаунтер сети',
+url: 'https://magnit.ru',
+mapQuery: 'Магнит Моя цена Уруссу Ленина 42'
+},
+{
+id: 'pyaterochka-urussu',
+name: 'Пятёрочка',
+chain: 'Пятёрочка',
+settlement: 'пгт Уруссу',
+address: 'ул. Советская, д. 18',
+distanceKm: 1.4,
+hours: '08:00 – 23:00',
+type: 'Федеральная сеть',
+url: 'https://5ka.ru',
+mapQuery: 'Пятерочка Уруссу Советская 18'
+},
+{
+id: 'monetka-urussu',
+name: 'Монетка',
+chain: 'Монетка',
+settlement: 'пгт Уруссу',
+address: 'ул. Гагарина, д. 9',
+distanceKm: 1.9,
+hours: '08:00 – 22:00',
+type: 'Федеральная сеть',
+url: 'https://monetka.ru',
+mapQuery: 'Монетка Уруссу Гагарина 9'
+},
+{
+id: 'kib-urussu',
+name: 'Красное&Белое',
+chain: 'КиБ',
+settlement: 'пгт Уруссу',
+address: 'ул. Комсомольская, д. 15',
+distanceKm: 2.2,
+hours: '09:00 – 22:00',
+type: 'Федеральная сеть',
+url: 'https://krasnoeibeloe.ru',
+mapQuery: 'Красное Белое Уруссу Комсомольская 15'
+},
+{
+id: 'rinok-urussu',
+name: 'Рынок «Центральный»',
+chain: 'Локальный рынок',
+settlement: 'пгт Уруссу',
+address: 'пл. Центральная, торговые ряды',
+distanceKm: 0.9,
+hours: '07:00 – 16:00',
+type: 'Фермеры и овощи',
+url: 'https://yandex.ru/maps/?text=' + encodeURIComponent('Рынок Уруссу площадь Центральная'),
+mapQuery: 'Рынок Уруссу площадь Центральная'
+},
+{
+id: 'avokado-urussu',
+name: 'Продукты «Авокадо»',
+chain: 'Локальный магазин',
+settlement: 'пгт Уруссу',
+address: 'ул. Тукая, д. 31',
+distanceKm: 2.6,
+hours: '08:00 – 21:00',
+type: 'Локальный магазин',
+url: 'https://yandex.ru/maps/?text=' + encodeURIComponent('Магазин Авокадо Уруссу Тукая 31'),
+mapQuery: 'Магазин Авокадо Уруссу Тукая 31'
+},
+{
+id: 'ermolino-urussu',
+name: 'Продукты «Ермолино»',
+chain: 'Локальный магазин',
+settlement: 'пгт Уруссу',
+address: 'ул. Энергетиков, д. 7',
+distanceKm: 3.1,
+hours: '08:30 – 20:30',
+type: 'Локальная точка',
+url: 'https://yandex.ru/maps/?text=' + encodeURIComponent('Ермолино Уруссу Энергетиков 7'),
+mapQuery: 'Ермолино Уруссу Энергетиков 7'
+},
+{
+id: 'bairyaka-ferma',
+name: 'Торговая лавка «Байряка»',
+chain: 'Локальный магазин',
+settlement: 'с. Байряка',
+address: 'ул. Центральная, д. 54',
+distanceKm: 11.5,
+hours: '08:00 – 20:00',
+type: 'Локальный магазин',
+url: 'https://yandex.ru/maps/?text=' + encodeURIComponent('Байряка Центральная 54'),
+mapQuery: 'Байряка Центральная 54'
+},
+{
+id: 'nahodka-oktyabrsky',
+name: 'Находка',
+chain: 'Находка',
+settlement: 'г. Октябрьский',
+address: 'ул. Садовое Кольцо, д. 12',
+distanceKm: 22.0,
+hours: '09:00 – 21:00',
+type: 'Гипермаркет-дискаунтер',
+url: 'https://nahodka-magazin.ru',
+mapQuery: 'Находка Октябрьский Садовое Кольцо 12'
+},
+{
+id: 'magnit-semeiny-bavly',
+name: 'Магнит Семейный',
+chain: 'Магнит',
+settlement: 'г. Бавлы',
+address: 'ул. Пионерская, д. 2',
+distanceKm: 27.5,
+hours: '08:00 – 22:00',
+type: 'Супермаркет сети',
+url: 'https://magnit.ru',
+mapQuery: 'Магнит Семейный Бавлы Пионерская 2'
+}
  ];
 
-const SNACKS = [
-{ id: 's1', title: 'Чесночные гренки из бородинского хлеба', time: '15 мин', match: 'Лагер, IPA', img: 'https://images.unsplash.com/photo-1573140247632-f8fd74997d5c?w=400&q=70', steps: ['Нарежьте бородинский хлеб брусочками толщиной 1,5 см.', 'Обжарьте на сковороде с растительным маслом до хрустящей корочки.', 'Смешайте измельчённый чеснок с солью и обваляйте горячие гренки.', 'Подавайте с сырным или сметанно-чесночным соусом.'] },
-{ id: 's2', title: 'Хрустящие крылышки BBQ', time: '35 мин', match: 'Тёмный лагер, IPA', img: 'https://images.unsplash.com/photo-1567620832903-9fc6debc209f?w=400&q=70', steps: ['Обсушите крылышки бумажным полотенцем и посолите.', 'Смешайте паприку, чесночный порошок, каплю масла и натрите крылья.', 'Запекайте в духовке при 200 °C около 25 минут.', 'Смажьте соусом BBQ и подержите под грилем ещё 5 минут.'] },
-{ id: 's3', title: 'Жареные креветки с чесноком и лимоном', time: '12 мин', match: 'Витбир, Хеллес', img: 'https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=400&q=70', steps: ['Разогрейте сливочное и оливковое масло на сковороде.', 'Обжарьте тонко нарезанный чеснок 30 секунд до аромата.', 'Добавьте очищенные креветки и готовьте по 2 минуты с каждой стороны.', 'Сбрызните соком лимона и посыпьте зеленью.'] },
-{ id: 's4', title: 'Домашние сырные палочки', time: '20 мин', match: 'Лагер, 0.0%', img: 'https://images.unsplash.com/photo-1531749668029-2db88e4276c7?w=400&q=70', steps: ['Нарежьте моцареллу или сулугуни плотными брусочками.', 'Обваляйте в муке, затем во взбитом яйце и панировочных сухарях.', 'Повторите панировку второй раз и уберите в морозилку на 10 минут.', 'Обжарьте в разогретом масле до золотистого цвета.'] },
-{ id: 's5', title: 'Начос с сыром и халапеньо', time: '10 мин', match: 'IPA, Лагер', img: 'https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?w=400&q=70', steps: ['Выложите кукурузные чипсы на противень в один слой.', 'Щедро посыпьте тёртым чеддером и ломтиками халапеньо.', 'Запекайте 5–7 минут до расплавления сыра.', 'Подавайте со сметаной или соусом сальса.'] },
-{ id: 's6', title: 'Кольца кальмара в хрустящем кляре', time: '18 мин', match: 'Витбир, Хеллес', img: 'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?w=400&q=70', steps: ['Нарежьте тушки кальмара кольцами и слегка подсолите.', 'Замешайте кляр из муки, ледяного пива и щепотки соли.', 'Окунайте кольца в кляр и обжаривайте во фритюре 2 минуты.', 'Выложите на салфетку и подавайте с долькой лимона.'] }
+// =========================================================================
+// 4. 12 ИНГРЕДИЕНТОВ ДЛЯ БОРЩА И ЦЕНЫ ПО МАГАЗИНАМ
+// =========================================================================
+const INGREDIENTS = [
+{
+id: 'svekla',
+name: 'Свёкла столовая свежая',
+unit: '1 кг',
+category: 'Овощи',
+accent: '#be123c',
+img: 'https://images.unsplash.com/photo-1593105544559-ecb03bf76f82?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'rinok-urussu', price: 29, oldPrice: 38, note: 'Урожай с частных подворий' },
+{ storeId: 'magnit-moya-cena-urussu', price: 32, oldPrice: 41, note: 'Весовой товар' },
+{ storeId: 'pyaterochka-urussu', price: 35, oldPrice: 44, note: 'Мытая / фасованная' },
+{ storeId: 'nahodka-oktyabrsky', price: 27, oldPrice: 36, note: 'Сетка 2–3 кг' }
+ ]
+},
+{
+id: 'kapusta',
+name: 'Капуста белокочанная',
+unit: '1 кг',
+category: 'Овощи',
+accent: '#15803d',
+img: 'https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'magnit-moya-cena-urussu', price: 26, oldPrice: 34, note: 'Кочан 1.5–2.5 кг' },
+{ storeId: 'rinok-urussu', price: 28, oldPrice: 35, note: 'Хрустящая, плотная' },
+{ storeId: 'monetka-urussu', price: 31, oldPrice: 39, note: 'Цена по карте' },
+{ storeId: 'bairyaka-ferma', price: 25, oldPrice: 33, note: 'Местный привоз' }
+ ]
+},
+{
+id: 'kartofel',
+name: 'Картофель продовольственный',
+unit: '1 кг',
+category: 'Овощи',
+accent: '#d97706',
+img: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'rinok-urussu', price: 30, oldPrice: 39, note: 'Сорт Гала / Ред Скарлетт' },
+{ storeId: 'nahodka-oktyabrsky', price: 28, oldPrice: 37, note: 'Мешок / сетка' },
+{ storeId: 'pyaterochka-urussu', price: 34, oldPrice: 42, note: 'Весовой картофель' },
+{ storeId: 'magnit-urussu-pushkina', price: 36, oldPrice: 45, note: 'Отборный' }
+ ]
+},
+{
+id: 'morkov',
+name: 'Морковь свежая',
+unit: '1 кг',
+category: 'Овощи',
+accent: '#ea580c',
+img: 'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'monetka-urussu', price: 31, oldPrice: 40, note: 'Жёлтая акция' },
+{ storeId: 'magnit-moya-cena-urussu', price: 33, oldPrice: 42, note: 'Весовая' },
+{ storeId: 'rinok-urussu', price: 35, oldPrice: 44, note: 'Сладкая грунтовая' },
+{ storeId: 'magnit-semeiny-bavly', price: 32, oldPrice: 43, note: 'Упаковка и вес' }
+ ]
+},
+{
+id: 'luk',
+name: 'Лук репчатый',
+unit: '1 кг',
+category: 'Овощи',
+accent: '#b45309',
+img: 'https://images.unsplash.com/photo-1618512498012-5452b0200b91?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'magnit-moya-cena-urussu', price: 29, oldPrice: 38, note: 'Сухой, плотная шелуха' },
+{ storeId: 'pyaterochka-urussu', price: 32, oldPrice: 41, note: 'Весовой лук' },
+{ storeId: 'avokado-urussu', price: 34, oldPrice: 40, note: 'В наличии ежедневно' },
+{ storeId: 'nahodka-oktyabrsky', price: 27, oldPrice: 36, note: 'Сетка' }
+ ]
+},
+{
+id: 'tomat-pasta',
+name: 'Томатная паста (25%)',
+unit: '500 г',
+category: 'Бакалея',
+accent: '#dc2626',
+img: 'https://images.unsplash.com/photo-1607532941433-304659e8198a?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'monetka-urussu', price: 89, oldPrice: 115, note: 'Стеклянная банка 500 г' },
+{ storeId: 'pyaterochka-urussu', price: 94, oldPrice: 120, note: 'Красная цена / бренд сети' },
+{ storeId: 'magnit-urussu-pushkina', price: 98, oldPrice: 129, note: '25% сухих веществ' },
+{ storeId: 'nahodka-oktyabrsky', price: 84, oldPrice: 112, note: 'Выгодный объём' }
+ ]
+},
+{
+id: 'govyadina',
+name: 'Говядина (грудинка на кости)',
+unit: '1 кг',
+category: 'Мясо',
+accent: '#991b1b',
+img: 'https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'rinok-urussu', price: 540, oldPrice: 610, note: 'Свежий мясной ряд, для навара' },
+{ storeId: 'ermolino-urussu', price: 525, oldPrice: 590, note: 'Охлаждённый отруб' },
+{ storeId: 'bairyaka-ferma', price: 515, oldPrice: 585, note: 'Фермерское мясо' },
+{ storeId: 'magnit-semeiny-bavly', price: 559, oldPrice: 640, note: 'Лоток / вес' }
+ ]
+},
+{
+id: 'smetana',
+name: 'Сметана 20%',
+unit: '300 г',
+category: 'Молочные продукты',
+accent: '#0284c7',
+img: 'https://images.unsplash.com/photo-1563636619-e9143da7973b?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'pyaterochka-urussu', price: 69, oldPrice: 86, note: 'Стаканчик 300 г, 20% жира' },
+{ storeId: 'magnit-urussu-pushkina', price: 72, oldPrice: 89, note: 'Свежая поставка' },
+{ storeId: 'monetka-urussu', price: 67, oldPrice: 84, note: 'Акция недели' },
+{ storeId: 'avokado-urussu', price: 74, oldPrice: 88, note: 'Молочный отдел' }
+ ]
+},
+{
+id: 'chesnok',
+name: 'Чеснок свежий',
+unit: '200 г',
+category: 'Овощи',
+accent: '#7e22ce',
+img: 'https://images.unsplash.com/photo-1540148426945-6cf22a6b2383?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'rinok-urussu', price: 45, oldPrice: 58, note: '2–3 крупные головки' },
+{ storeId: 'magnit-urussu-pushkina', price: 49, oldPrice: 62, note: 'Фасовка / вес' },
+{ storeId: 'kib-urussu', price: 46, oldPrice: 59, note: 'В наличии в зале' },
+{ storeId: 'pyaterochka-urussu', price: 52, oldPrice: 65, note: 'Свежий урожай' }
+ ]
+},
+{
+id: 'zelen',
+name: 'Укроп и петрушка (пучок)',
+unit: '100 г',
+category: 'Зелень',
+accent: '#16a34a',
+img: 'https://images.unsplash.com/photo-1622206151226-18ca2c9ab4a1?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'rinok-urussu', price: 25, oldPrice: 35, note: 'Ароматный пучок' },
+{ storeId: 'magnit-urussu-pushkina', price: 29, oldPrice: 39, note: 'Охлаждённая зелень' },
+{ storeId: 'avokado-urussu', price: 27, oldPrice: 36, note: 'Свежий привоз' },
+{ storeId: 'bairyaka-ferma', price: 24, oldPrice: 34, note: 'Домашняя зелень' }
+ ]
+},
+{
+id: 'spetsii',
+name: 'Лавровый лист и перец горошком',
+unit: 'набор',
+category: 'Специи',
+accent: '#ca8a04',
+img: 'https://images.unsplash.com/photo-1532336414038-cf19250c5757?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'monetka-urussu', price: 28, oldPrice: 37, note: 'Лавр + чёрный перец горошком' },
+{ storeId: 'pyaterochka-urussu', price: 31, oldPrice: 40, note: 'Полка специй' },
+{ storeId: 'magnit-moya-cena-urussu', price: 26, oldPrice: 35, note: 'Эконом-упаковка' },
+{ storeId: 'kib-urussu', price: 29, oldPrice: 38, note: 'В наличии' }
+ ]
+},
+{
+id: 'maslo',
+name: 'Масло подсолнечное рафинированное',
+unit: '1 л',
+category: 'Бакалея',
+accent: '#eab308',
+img: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=420&q=72',
+offers: [
+{ storeId: 'magnit-moya-cena-urussu', price: 96, oldPrice: 122, note: 'Бутылка 1 л, для обжарки' },
+{ storeId: 'monetka-urussu', price: 99, oldPrice: 125, note: 'Акция на бакалею' },
+{ storeId: 'nahodka-oktyabrsky', price: 92, oldPrice: 119, note: 'Выгодная цена' },
+{ storeId: 'magnit-semeiny-bavly', price: 102, oldPrice: 129, note: '1 л' }
+ ]
+}
 ];
 
-const STORE_NAMES = ['Красное&Белое', 'Бристоль', 'Пятёрочка', 'Магнит', 'Лента', 'Перекрёсток', 'Ашан', 'Пив&Ко', 'О’КЕЙ', 'Дикси'];
-
-let userLocation = { lat: CITIES.krasnoyarsk.lat, lng: CITIES.krasnoyarsk.lng };
-let userAccuracy = null;
-let currentRadius = 5;
-let currentFilter = 'all';
-let currentSort = 'price';
-let allStores = [];
-
-let ymap = null;
-let storePlacemarks = {};
-
-// ---------------- АНАЛИТИКА И АДМИНКА ----------------
-function trackVisit(forceNewUser = false) {
-const stats = JSON.parse(localStorage.getItem('pivoradar_stats') || '{}');
-const now = new Date();
-const todayKey = now.toISOString().slice(0, 10);
-
-let visitorId = localStorage.getItem('pivoradar_visitor_id');
-const uniqueIds = new Set(stats.uniqueIds || []);
-
-if (!visitorId || forceNewUser) {
-visitorId = 'u_' + Math.random().toString(36).slice(2, 9);
-if (!forceNewUser) localStorage.setItem('pivoradar_visitor_id', visitorId);
+// =========================================================================
+// 5. 5 РЕЦЕПТОВ БОРЩА
+// =========================================================================
+const RECIPES = [
+{
+id: 'classic-moscow',
+title: 'Классический наваристый борщ на говядине',
+time: '1 ч 40 мин',
+portions: '6 порций',
+accent: '#be123c',
+img: 'https://images.unsplash.com/photo-1604152135912-04a022e23696?auto=format&fit=crop&w=600&q=72',
+desc: 'Рубиновый бульон на говяжьей грудинке, сладкая свёкла с томатной пастой и подача с холодной сметаной и зеленью.',
+ingredients: ['govyadina', 'svekla', 'kapusta', 'kartofel', 'morkov', 'luk', 'tomat-pasta', 'maslo', 'chesnok', 'zelen', 'spetsii', 'smetana'],
+steps: [
+'Сварите крепкий бульон из говяжьей грудинки (около 1.5 часа), снимая пену; за 15 минут до конца добавьте лавровый лист и перец горошком.',
+'Натрите свёклу и морковь, нарежьте лук кубиками и пассеруйте на растительном масле с добавлением томатной пасты и ложки бульона.',
+'Опустите в кипящий бульон нарезанный картофель, через 7 минут — тонко нашинкованную капусту и зажарку со свёклой.',
+'Проварите ещё 10–12 минут, добавьте измельчённый чеснок и рубленую зелень, дайте настояться 15 минут и подавайте со сметаной.'
+ ]
+},
+{
+id: 'ukrainian-garlic',
+title: 'Борщ по-домашнему с чесночной заправкой',
+time: '1 ч 25 мин',
+portions: '6 порций',
+accent: '#e11d48',
+img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=600&q=72',
+desc: 'Яркий, густой и ароматный борщ с тонкой соломкой овощей и свежим чесноком, растолчённым с зеленью.',
+ingredients: ['govyadina', 'svekla', 'kapusta', 'kartofel', 'morkov', 'luk', 'tomat-pasta', 'chesnok', 'zelen', 'smetana'],
+steps: [
+'Приготовьте мясной бульон и разберите мясо на небольшие кусочки.',
+'Обжарьте лук и морковь, затем соедините со свёклой и томатной пастой, протушите до мягкости.',
+'Добавьте в бульон картофель и капусту, варите до готовности овощей, затем введите свёклу.',
+'Разотрите чеснок с частью зелени, добавьте в кастрюлю в самом конце и подавайте с ложкой сметаны.'
+ ]
+},
+{
+id: 'tatar-hearty',
+title: 'Сытный борщ в традициях Поволжья',
+time: '1 ч 50 мин',
+portions: '8 порций',
+accent: '#9b1b30',
+img: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=600&q=72',
+desc: 'Щедрая порция мяса и корнеплодов для большой семьи: насыщенный вкус, плотная текстура и щедрая зелень.',
+ingredients: ['govyadina', 'svekla', 'kapusta', 'kartofel', 'morkov', 'luk', 'tomat-pasta', 'maslo', 'chesnok', 'zelen', 'spetsii', 'smetana'],
+steps: [
+'Поставьте вариться мясо на медленном огне до полной мягкости, посолите и добавьте специи.',
+'Подготовьте зажарку из лука, моркови, свёклы и томатной пасты на растительном масле.',
+'Закладывайте картофель и капусту, затем соедините всё с ароматной свёклой.',
+'Перед подачей добавьте свежий укроп, петрушку и сметану.'
+ ]
+},
+{
+id: 'lenten-borscht',
+title: 'Постный овощной борщ',
+time: '55 мин',
+portions: '5 порций',
+accent: '#15803d',
+img: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=600&q=72',
+desc: 'Лёгкий и бюджетный вариант без мяса и молочных продуктов — отлично подходит для поста и разгрузочных дней.',
+ingredients: ['svekla', 'kapusta', 'kartofel', 'morkov', 'luk', 'tomat-pasta', 'maslo', 'chesnok', 'zelen', 'spetsii'],
+steps: [
+'Вскипятите воду с лавровым листом и горошинами перца, отправьте туда нарезанный картофель.',
+'На растительном масле обжарьте лук, морковь, свёклу и томатную пасту.',
+'Добавьте в кастрюлю капусту, а через 10 минут — овощную зажарку.',
+'В конце приправьте рубленым чесноком и свежей зеленью.'
+ ]
+},
+{
+id: 'summer-svekolnik',
+title: 'Холодный свекольник со сметаной и зеленью',
+time: '35 мин',
+portions: '4 порции',
+accent: '#db2777',
+img: 'https://images.unsplash.com/photo-1511690656952-34342bb7c2f2?auto=format&fit=crop&w=600&q=72',
+desc: 'Освежающий холодный суп на основе отварной свёклы с большим количеством зелени и охлаждённой сметаной.',
+ingredients: ['svekla', 'kartofel', 'chesnok', 'zelen', 'smetana'],
+steps: [
+'Отварите свёклу и картофель до готовности, полностью остудите.',
+'Натрите свёклу на мелкой тёрке, нарежьте картофель кубиками, мелко порубите зелень и чеснок.',
+'Смешайте ингредиенты, залейте холодной кипячёной водой или отваром по вкусу и добавьте сметану.',
+'Охладите в холодильнике 20–30 минут перед подачей.'
+ ]
 }
-uniqueIds.add(visitorId);
+];
 
-const totalSessions = (stats.totalSessions || 0) + 1;
-const todayVisits = (stats.todayKey === todayKey ? (stats.todayVisits || 0) : 0) + 1;
-const radiusLog = stats.radiusLog || [];
-radiusLog.push(currentRadius);
-if (radiusLog.length > 50) radiusLog.shift();
+// =========================================================================
+// 6. СОСТОЯНИЕ ПРИЛОЖЕНИЯ И АДМИНИСТРАТОРА
+// =========================================================================
+const CART_KEY = 'borsch_radar_cart_v1';
+const THEME_KEY = 'borsch_radar_theme_v1';
+const VISITOR_ID_KEY = 'borsch_visitor_id_v1';
+const UNIQUE_USERS_KEY = 'borsch_unique_users_v1';
+const VISITS_LOG_KEY = 'borsch_visits_log_v1';
 
-const recent = stats.recent || [];
-recent.unshift({
-id: visitorId,
-time: now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-date: now.toLocaleDateString('ru-RU'),
-radius: currentRadius
-});
-if (recent.length > 15) recent.pop();
-
-const updated = {
-uniqueIds: Array.from(uniqueIds),
-totalSessions,
-todayKey,
-todayVisits,
-radiusLog,
-recent
+let state = {
+search: '',
+maxRadius: 30,
+storeId: 'ALL',
+sortBy: 'price_asc',
+cart: [],
+lastUpdatedText: 'Сегодня, 12:00',
+activeIngredientId: null,
+activeRecipeId: null,
+lastFocusEl: null,
+adminAuthed: false,
+failedAttempts: 0,
+lockUntil: 0
 };
-localStorage.setItem('pivoradar_stats', JSON.stringify(updated));
-renderAdminStats();
+
+function getStoreById(id) {
+return STORES.find((s) => s.id === id) || null;
 }
 
-function renderAdminStats() {
-const stats = JSON.parse(localStorage.getItem('pivoradar_stats') || '{}');
-const uniqueCount = (stats.uniqueIds || []).length;
-const avgR = stats.radiusLog && stats.radiusLog.length
-? (stats.radiusLog.reduce((a, b) => a + b, 0) / stats.radiusLog.length).toFixed(1)
-: currentRadius;
-
-document.getElementById('statUniqueUsers').textContent = uniqueCount;
-document.getElementById('statTodayVisits').textContent = stats.todayVisits || 0;
-document.getElementById('statTotalSessions').textContent = stats.totalSessions || 0;
-document.getElementById('statAvgRadius').textContent = ${avgR} км`;
-
-const list = document.getElementById('statRecentVisits');
-list.innerHTML = (stats.recent || []).map(item => &lt;li class="flex justify-between border-b border-zinc-800/60 pb-1"&gt; &lt;span class="font-mono text-zinc-400"&gt;${item.id}</span>
-<span>Радиус {item.date} ${item.time}&lt;/span&gt; &lt;/li&gt;).join('') || '<li class="text-zinc-500">Пока нет записей</li>';
+function getIngredientById(id) {
+return INGREDIENTS.find((i) => i.id === id) || null;
 }
 
-// ---------------- ГЕНЕРАЦИЯ МАГАЗИНОВ ----------------
-function haversineKm(lat1, lng1, lat2, lng2) {
-const R = 6371;
-const dLat = (lat2 - lat1) * Math.PI / 180;
-const dLng = (lng2 - lng1) * Math.PI / 180;
-const a = Math.sin(dLat / 2) ** 2 +
-Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-Math.sin(dLng / 2) ** 2;
-return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+function getRecipeById(id) {
+return RECIPES.find((r) => r.id === id) || null;
 }
 
-function generateStores() {
-allStores = [];
-const count = 18;
-for (let i = 0; i < count; i++) {
-const angle = (i / count) * Math.PI * 2 + (Math.random() * 0.35);
-const distKm = 0.4 + Math.random() * 9.3;
-const dLat = (distKm / 111.32) * Math.cos(angle);
-const dLng = (distKm / (111.32 * Math.cos(userLocation.lat * Math.PI / 180))) * Math.sin(angle);
-const lat = userLocation.lat + dLat;
-const lng = userLocation.lng + dLng;
-const name = STORE_NAMES[i % STORE_NAMES.length];
-const streetNum = 10 + ((i * 7) % 90);
-const prices = BEERS.map(b => {
-const spread = Math.floor(Math.random() * 24) - 6;
-return { beerId: b.id, price: Math.max(45, b.basePrice + spread) };
-});
-
-allStores.push({
-id: st_${i}, name:latex
-{name} #
-
-{i + 1}, address:ул. Центральная, ${streetNum},
-lat,
-lng,
-distance: haversineKm(userLocation.lat, userLocation.lng, lat, lng),
-prices
-});
-}
-}
-
-// ---------------- ЯНДЕКС КАРТЫ 2.1 ----------------
-function initYandexMap() {
-const mapEl = document.getElementById('map');
-
-if (typeof ymaps === 'undefined') {
-mapEl.innerHTML = &lt;div class="flex flex-col items-center justify-center h-full bg-zinc-950 text-zinc-300 p-6 text-center rounded-xl border border-zinc-800"&gt; &lt;p class="text-amber-400 font-semibold mb-2"&gt;Яндекс Карта не загрузилась&lt;/p&gt; &lt;p class="text-sm text-zinc-400 max-w-md mb-4"&gt; Вставьте бесплатный API-ключ из &lt;b&gt;developer.tech.yandex.ru&lt;/b&gt; в тег &lt;code&gt;&lt;script&gt;&lt;/code&gt; в &lt;code&gt;&lt;head&gt;&lt;/code&gt; вместо &lt;code&gt;ВАШ_API_КЛЮЧ&lt;/code&gt; и обновите страницу. &lt;/p&gt; &lt;button onclick="location.reload()" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold rounded-lg text-sm transition"&gt; Повторить попытку &lt;/button&gt; &lt;/div&gt;;
-return;
-}
-
-ymaps.ready(() => {
-ymap = new ymaps.Map('map', {
-center: [userLocation.lat, userLocation.lng],
-zoom: 12,
-controls: ['zoomControl', 'fullscreenControl']
-});
-updateMapObjects();
-});
-}
-
-function updateMapObjects() {
-if (!ymap) return;
-
-ymap.geoObjects.removeAll();
-storePlacemarks = {};
-
-if (userAccuracy && userAccuracy > 0) {
-const accuracyCircle = new ymaps.Circle(
-[[userLocation.lat, userLocation.lng], userAccuracy],
-{ hintContent: Точность GPS: ~${Math.round(userAccuracy)} м` },
-{ fillColor: '#38bdf822', strokeColor: '#38bdf888', strokeWidth: 1 }
-);
-ymap.geoObjects.add(accuracyCircle);
-}
-
-const radiusCircle = new ymaps.Circle(
-[[userLocation.lat, userLocation.lng], currentRadius * 1000],
-{ hintContent: Радиус поиска: ${currentRadius} км` },
-{ fillColor: '#f59e0b1a', strokeColor: '#f59e0b', strokeOpacity: 0.75, strokeWidth: 2 }
-);
-ymap.geoObjects.add(radiusCircle);
-
-const userPlacemark = new ymaps.Placemark(
-[userLocation.lat, userLocation.lng],
-{
-balloonContentHeader: '<b>Вы здесь</b>',
-balloonContentBody: Радиус поиска: &lt;b&gt;${currentRadius} км</b>`
-},
-{ preset: 'islands#blueCircleDotIconWithCaption' }
-);
-ymap.geoObjects.add(userPlacemark);
-
-const storesInRadius = allStores.filter(s => s.distance <= currentRadius);
-storesInRadius.forEach(store => {
-const minPrice = Math.min(...store.prices.map(p => p.price));
-const pm = new ymaps.Placemark(
-[store.lat, store.lng],
-{
-balloonContentHeader: <b&gt;${store.name}</b>, balloonContentBody:
-<div style="font-size:13px; line-height:1.45;">
-<div>${store.address}&lt;/div&gt; &lt;div&gt;Расстояние: &lt;b&gt;${store.distance.toFixed(1)} км</b></div>
-<div>Мин. цена пива: <b style="color:#d97706">${minPrice} ₽&lt;/b&gt;&lt;/div&gt; &lt;/div&gt;
-},
-{ preset: 'islands#orangeDotIcon' }
-);
-storePlacemarks[store.id] = pm;
-ymap.geoObjects.add(pm);
-});
-
-ymap.setBounds(radiusCircle.geometry.getBounds(), {
-checkZoomRange: true,
-zoomMargin: 28
-});
-}
-
-function focusStoreOnMap(storeId, lat, lng) {
-closeModal('beerModal');
-document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
-if (!ymap) return;
-ymap.setCenter([lat, lng], 15, { duration: 400 }).then(() => {
-const pm = storePlacemarks[storeId];
-if (pm) pm.balloon.open();
-});
-}
-
-// ---------------- РЕНДЕР КАРТОЧЕК ----------------
-function renderBeers() {
-const storesInRadius = allStores.filter(s => s.distance <= currentRadius);
-document.getElementById('statsLine').textContent =
-Найдено магазинов в радиусе ${currentRadius} км: ${storesInRadius.length};
-
-let list = BEERS.filter(b => {
-if (currentFilter === 'promo') return b.promo;
-if (currentFilter === 'na') return b.na;
+function getFilteredOffers(ingredient) {
+return ingredient.offers
+.map((offer) => {
+const store = getStoreById(offer.storeId);
+return store ? { ...offer, store } : null;
+})
+.filter((item) => {
+if (!item) return false;
+if (item.store.distanceKm > state.maxRadius) return false;
+if (state.storeId !== 'ALL' && item.store.id !== state.storeId) return false;
 return true;
-}).map(b => {
-const offers = storesInRadius.map(st => {
-const p = st.prices.find(x => x.beerId === b.id);
-return { store: st, price: p ? p.price : b.basePrice };
-}).sort((a, b) => a.price - b.price);
+})
+.sort((a, b) => a.price - b.price);
+}
 
-const best = offers[0] || { store: allStores[0], price: b.basePrice };
-const avg = offers.length
-? Math.round(offers.reduce((acc, o) => acc + o.price, 0) / offers.length)
-: b.basePrice;
+// =========================================================================
+// 7. УЧЁТ УНИКАЛЬНЫХ ПОЛЬЗОВАТЕЛЕЙ И ВИЗИТОВ (ОБЩИЙ СЧЁТЧИК СКРЫТ)
+// =========================================================================
+function formatNowRu() {
+try {
+return new Date().toLocaleString('ru-RU', {
+day: '2-digit',
+month: '2-digit',
+hour: '2-digit',
+minute: '2-digit'
+});
+} catch (e) {
+return 'Сегодня';
+}
+}
 
-return { ...b, bestPrice: best.price, bestStore: best.store, avgPrice: avg, offers };
+function getUniqueUsersCount() {
+const raw = Number(safeStorageGet(UNIQUE_USERS_KEY) || 0);
+return Number.isFinite(raw) && raw >= 0 ? raw : 0;
+}
+
+function getVisitsLog() {
+try {
+const parsed = JSON.parse(safeStorageGet(VISITS_LOG_KEY) || '[]');
+return Array.isArray(parsed) ? parsed : [];
+} catch (e) {
+return [];
+}
+}
+
+function recordVisit(isSimulated = false) {
+let visitorId = safeStorageGet(VISITOR_ID_KEY);
+let uniqueCount = getUniqueUsersCount();
+
+if (!visitorId || isSimulated) {
+const rand = Math.random().toString(36).slice(2, 7).toUpperCase();
+visitorId = isSimulated ? 'SIM-' + rand : 'USR-' + rand;
+if (!isSimulated) {
+safeStorageSet(VISITOR_ID_KEY, visitorId);
+}
+uniqueCount += 1;
+safeStorageSet(UNIQUE_USERS_KEY, uniqueCount);
+}
+
+const log = getVisitsLog();
+log.unshift({
+visitorId,
+time: formatNowRu(),
+radius: state.maxRadius,
+simulated: Boolean(isSimulated)
+});
+safeStorageSet(VISITS_LOG_KEY, JSON.stringify(log.slice(0, 15)));
+}
+
+// =========================================================================
+// 8. УВЕДОМЛЕНИЯ И ТЕМА
+// =========================================================================
+function showToast(message) {
+const container = document.getElementById('toastContainer');
+if (!container) return;
+const item = document.createElement('div');
+item.className = 'toast-item';
+item.textContent = message;
+container.appendChild(item);
+
+setTimeout(() => {
+item.style.opacity = '0';
+item.style.transform = 'translateY(6px)';
+setTimeout(() => item.remove(), 200);
+}, 2400);
+}
+
+function initTheme() {
+const saved = safeStorageGet(THEME_KEY);
+const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+const isDark = saved ? saved === 'dark' : prefersDark;
+applyTheme(isDark);
+}
+
+function applyTheme(isDark) {
+document.documentElement.classList.toggle('dark', isDark);
+document.documentElement.classList.toggle('light', !isDark);
+safeStorageSet(THEME_KEY, isDark ? 'dark' : 'light');
+const icon = document.getElementById('themeIcon');
+if (icon) {
+icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+ensureIcons();
+}
+}
+
+// =========================================================================
+// 9. КОРЗИНА И РАСЧЁТЫ
+// =========================================================================
+function loadCart() {
+try {
+const parsed = JSON.parse(safeStorageGet(CART_KEY) || '[]');
+state.cart = Array.isArray(parsed) ? parsed : [];
+} catch (e) {
+state.cart = [];
+}
+}
+
+function saveCart() {
+safeStorageSet(CART_KEY, JSON.stringify(state.cart));
+}
+
+function addToCart(ingredientId, storeId, qty = 1) {
+const ing = getIngredientById(ingredientId);
+if (!ing) return;
+const offer = ing.offers.find((o) => o.storeId === storeId) || ing.offers[0];
+if (!offer) return;
+
+const existing = state.cart.find((item) => item.ingredientId === ing.id && item.storeId === offer.storeId);
+if (existing) {
+existing.qty += qty;
+} else {
+state.cart.push({
+ingredientId: ing.id,
+storeId: offer.storeId,
+price: offer.price,
+oldPrice: offer.oldPrice || offer.price,
+qty
+});
+}
+saveCart();
+renderCart();
+renderAdminDashboard();
+const store = getStoreById(offer.storeId);
+showToast(${ing.name} (${store ? store.name : ''}) добавлен в корзину);
+}
+
+function updateCartQty(index, delta) {
+const item = state.cart[index];
+if (!item) return;
+item.qty += delta;
+if (item.qty <= 0) {
+state.cart.splice(index, 1);
+}
+saveCart();
+renderCart();
+renderAdminDashboard();
+}
+
+function removeCartItem(index) {
+if (index < 0 || index >= state.cart.length) return;
+state.cart.splice(index, 1);
+saveCart();
+renderCart();
+renderAdminDashboard();
+}
+
+function clearCart() {
+state.cart = [];
+saveCart();
+renderCart();
+renderAdminDashboard();
+showToast('Корзина очищена');
+}
+
+function buildCheapestBasket() {
+const nextCart = [];
+INGREDIENTS.forEach((ing) => {
+const offers = getFilteredOffers(ing);
+const pool = offers.length ? offers : ing.offers;
+const sorted = [...pool].sort((a, b) => a.price - b.price);
+const best = sorted[0];
+if (best) {
+nextCart.push({
+ingredientId: ing.id,
+storeId: best.storeId || best.store?.id,
+price: best.price,
+oldPrice: best.oldPrice || best.price,
+qty: 1
+});
+}
+});
+state.cart = nextCart;
+saveCart();
+renderCart();
+renderAdminDashboard();
+openCart();
+showToast('Собрана самая дешёвая корзина из 12 ингредиентов');
+}
+
+function renderHeroStats() {
+let minSum = 0;
+let oldSum = 0;
+INGREDIENTS.forEach((ing) => {
+const offers = getFilteredOffers(ing);
+const pool = offers.length ? offers : ing.offers;
+const best = [...pool].sort((a, b) => a.price - b.price)[0];
+if (best) {
+minSum += best.price;
+oldSum += best.oldPrice || best.price;
+}
 });
 
-if (currentSort === 'price') list.sort((a, b) => a.bestPrice - b.bestPrice);
-else if (currentSort === 'distance') list.sort((a, b) => a.bestStore.distance - b.bestStore.distance);
-else list.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+const minEl = document.getElementById('minBorschtCost');
+const savEl = document.getElementById('borschtSavingsNote');
+const updEl = document.getElementById('lastUpdatedStat');
+const storesEl = document.getElementById('storesCountStat');
+const ingEl = document.getElementById('ingredientsCountStat');
 
-const grid = document.getElementById('beerGrid');
-if (!storesInRadius.length) {
-grid.innerHTML = <div class="col-span-full bg-zinc-900 border border-zinc-800 rounded-xl p-6 text-center text-sm text-zinc-400"&gt;В радиусе ${currentRadius} км магазинов не найдено. Попробуйте увеличить радиус до 5 или 10 км.</div>`;
+if (minEl) minEl.textContent = ${minSum} ₽; if (savEl) savEl.textContent =Экономия до ${Math.max(0, oldSum - minSum)} ₽;
+if (updEl) updEl.textContent = state.lastUpdatedText;
+if (storesEl) storesEl.textContent = String(STORES.length);
+if (ingEl) ingEl.textContent = String(INGREDIENTS.length);
+}
+
+function renderCart() {
+const badge = document.getElementById('cartBadge');
+const container = document.getElementById('cartItemsContainer');
+const footer = document.getElementById('cartFooter');
+const totalEl = document.getElementById('cartTotal');
+const savingsEl = document.getElementById('cartSavings');
+
+const totalQty = state.cart.reduce((acc, item) => acc + item.qty, 0);
+if (badge) badge.textContent = String(totalQty);
+
+if (!container) return;
+
+if (!state.cart.length) {
+container.innerHTML = &lt;div style="text-align:center;padding:3rem 1rem;color:var(--text-soft);"&gt; &lt;p style="font-weight:700;color:var(--text-main);margin:0 0 0.375rem;"&gt;Корзина пуста&lt;/p&gt; &lt;p style="font-size:0.8125rem;margin:0 0 1rem;"&gt;Добавьте ингредиенты из каталога, рецепта или нажмите «Автоподбор».&lt;/p&gt; &lt;button id="emptyCartAutoBtn" type="button" class="btn-cart" style="margin:0 auto;"&gt;Собрать корзину в 1 клик&lt;/button&gt; &lt;/div>;
+if (footer) footer.classList.add('hidden');
+const autoBtn = document.getElementById('emptyCartAutoBtn');
+if (autoBtn) autoBtn.addEventListener('click', buildCheapestBasket);
+ensureIcons();
 return;
 }
 
-grid.innerHTML = list.map(b => &lt;article onclick="openBeerModal('${b.id}')" class="bg-zinc-900 border border-zinc-800 hover:border-amber-500/60 rounded-2xl overflow-hidden cursor-pointer transition group flex flex-col">
-<div class="relative h-40 bg-zinc-950 overflow-hidden">
-<img src="{b.name}"
-onerror="this.onerror=null;this.src='https://placehold.co/400x240/18181b/f59e0b?text=Beer';"
-class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
-<div class="absolute top-2.5 left-2.5 flex gap-1.5">
-{b.na ? '<span class="bg-sky-500 text-zinc-950 text-[10px] font-bold px-2 py-0.5 rounded-full">0.0%</span>' : ''}
+const grouped = {};
+state.cart.forEach((item, idx) => {
+if (!grouped[item.storeId]) grouped[item.storeId] = [];
+grouped[item.storeId].push({ ...item, idx });
+});
+
+let totalSum = 0;
+let totalOld = 0;
+
+const htmlBlocks = Object.keys(grouped).map((storeId) => {
+const store = getStoreById(storeId);
+const items = grouped[storeId];
+const storeSubtotal = items.reduce((s, it) => s + it.price * it.qty, 0);
+
+const rows = items.map((it) => {
+const ing = getIngredientById(it.ingredientId);
+if (!ing) return '';
+totalSum += it.price * it.qty;
+totalOld += (it.oldPrice || it.price) * it.qty;
+const fallback = getSmartFallback(ing.name, ing.accent);
+
+return &lt;div style="display:flex;align-items:center;gap:0.625rem;padding:0.5rem 0;border-top:1px solid var(--border-soft);"&gt; &lt;img src="${ing.img}" alt="${ing.name}" onerror="handleImgError(this, '${fallback}')" style="width:2.5rem;height:2.5rem;border-radius:0.5rem;object-fit:cover;background:var(--bg-subtle);flex-shrink:0;" />
+<div class="min-w-0 flex-1">
+<div class="truncate" style="font-size:0.8125rem;font-weight:700;">${ing.name}&lt;/div&gt; &lt;div style="font-size:0.6875rem;color:var(--text-soft);"&gt;${it.price} ₽ / ${ing.unit}&lt;/div&gt; &lt;/div&gt; &lt;div style="display:flex;align-items:center;gap:0.25rem;"&gt; &lt;button type="button" data-cart-delta="-1" data-cart-idx="${it.idx}" class="btn-ghost" style="width:1.625rem;height:1.625rem;padding:0;justify-content:center;">-</button>
+<span style="min-width:1.25rem;text-align:center;font-size:0.8125rem;font-weight:700;">${it.qty}&lt;/span&gt; &lt;button type="button" data-cart-delta="1" data-cart-idx="${it.idx}" class="btn-ghost" style="width:1.625rem;height:1.625rem;padding:0;justify-content:center;">+</button>
+<button type="button" data-cart-remove="${it.idx}" class="btn-ghost" style="width:1.625rem;height:1.625rem;padding:0;justify-content:center;color:var(--beet-600);" aria-label="Удалить"&gt; &lt;i data-lucide="trash-2" style="width:0.875rem;height:0.875rem;"&gt;&lt;/i&gt; &lt;/button&gt; &lt;/div&gt; &lt;/div>;
+}).join('');
+
+return &lt;div style="border:1px solid var(--border-main);border-radius:1rem;padding:0.75rem;background:var(--bg-page);"&gt; &lt;div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.5rem;margin-bottom:0.25rem;"&gt; &lt;div class="min-w-0"&gt; &lt;div class="truncate" style="font-weight:800;font-size:0.875rem;"&gt;${store ? store.name : 'Магазин'}</div>
+<div class="truncate" style="font-size:0.6875rem;color:var(--text-soft);">${store ?{store.address}: ''}&lt;/div&gt; &lt;/div&gt; &lt;div style="font-size:0.8125rem;font-weight:800;color:var(--beet-600);white-space:nowrap;"&gt;${storeSubtotal} ₽</div>
 </div>
+${rows} &lt;/div>;
+});
+
+container.innerHTML = htmlBlocks.join('');
+if (footer) footer.classList.remove('hidden');
+if (totalEl) totalEl.textContent = ${totalSum} ₽; if (savingsEl) savingsEl.textContent = ``${Math.max(0, totalOld - totalSum)} ₽;
+
+container.querySelectorAll('[data-cart-delta]').forEach((btn) => {
+btn.addEventListener('click', () => {
+const idx = Number(btn.getAttribute('data-cart-idx'));
+const delta = Number(btn.getAttribute('data-cart-delta'));
+updateCartQty(idx, delta);
+});
+});
+
+container.querySelectorAll('[data-cart-remove]').forEach((btn) => {
+btn.addEventListener('click', () => {
+const idx = Number(btn.getAttribute('data-cart-remove'));
+removeCartItem(idx);
+});
+});
+
+ensureIcons();
+}
+
+function openCart() {
+const drawer = document.getElementById('cartDrawer');
+const backdrop = document.getElementById('cartBackdrop');
+if (backdrop) backdrop.classList.remove('hidden');
+if (drawer) drawer.classList.add('open');
+ensureIcons();
+}
+
+function closeCart() {
+const drawer = document.getElementById('cartDrawer');
+const backdrop = document.getElementById('cartBackdrop');
+if (drawer) drawer.classList.remove('open');
+if (backdrop) backdrop.classList.add('hidden');
+}
+
+function copyCartList() {
+if (!state.cart.length) return;
+const lines = ['Список продуктов для борща (БорщРадар: Уруссу & 30 км):'];
+let sum = 0;
+state.cart.forEach((item) => {
+const ing = getIngredientById(item.ingredientId);
+const store = getStoreById(item.storeId);
+if (!ing) return;
+const lineSum = item.price * item.qty;
+sum += lineSum;
+lines.push(• ${ing.name} — ${item.qty} шт. × ${item.price} ₽ (${store ? store.name : ''}, ${store ? store.address : ''}) = ${lineSum} ₽);
+});
+lines.push(Итого: ${sum} ₽`);
+const text = lines.join('\n');
+
+const ta = document.createElement('textarea');
+ta.value = text;
+ta.style.position = 'fixed';
+ta.style.opacity = '0';
+document.body.appendChild(ta);
+ta.select();
+try {
+document.execCommand('copy');
+showToast('Список покупок скопирован в буфер обмена');
+} catch (e) {
+showToast('Не удалось скопировать список');
+}
+document.body.removeChild(ta);
+}
+
+// =========================================================================
+// 10. РЕНДЕР КАТАЛОГА, РЕЦЕПТОВ И МАГАЗИНОВ
+// =========================================================================
+function populateStoreFilter() {
+const select = document.getElementById('storeFilterSelect');
+if (!select) return;
+const current = select.value;
+select.innerHTML = '<option value="ALL">Все магазины и рынки</option>';
+STORES.forEach((st) => {
+const opt = document.createElement('option');
+opt.value = st.id;
+opt.textContent = ``${st.name} ({st.distanceKm} км)`;
+select.appendChild(opt);
+});
+if ([...select.options].some((o) => o.value === current)) {
+select.value = current;
+}
+}
+
+function renderQuickChips() {
+const wrap = document.getElementById('quickChips');
+if (!wrap) return;
+const chips = [
+{ label: 'Все', query: '' },
+{ label: 'Свёкла', query: 'свёкла' },
+{ label: 'Капуста', query: 'капуста' },
+{ label: 'Картофель', query: 'картофель' },
+{ label: 'Морковь', query: 'морковь' },
+{ label: 'Лук', query: 'лук' },
+{ label: 'Говядина', query: 'говядина' },
+{ label: 'Сметана', query: 'сметана' },
+{ label: 'Томатная паста', query: 'томатная' }
+ ];
+
+wrap.innerHTML = chips.map((ch) => {
+const active = state.search.trim().toLowerCase() === ch.query.toLowerCase();
+return <button type="button" data-chip-query="${ch.query}" class="pill-btn ${active ? 'active' : ''}"&gt;${ch.label}</button>`;
+}).join('');
+
+wrap.querySelectorAll('[data-chip-query]').forEach((btn) => {
+btn.addEventListener('click', () => {
+const q = btn.getAttribute('data-chip-query') || '';
+state.search = q;
+const input = document.getElementById('searchInput');
+if (input) input.value = q;
+renderProducts();
+renderQuickChips();
+});
+});
+}
+
+function renderProducts() {
+const grid = document.getElementById('productsGrid');
+const emptyBox = document.getElementById('emptyProductsState');
+const countLabel = document.getElementById('foundCountLabel');
+if (!grid) return;
+
+const q = state.search.trim().toLowerCase();
+
+const rows = INGREDIENTS.map((ing) => {
+const matchesSearch = !q || ing.name.toLowerCase().includes(q) || ing.category.toLowerCase().includes(q);
+if (!matchesSearch) return null;
+
+const filteredOffers = getFilteredOffers(ing);
+if (!filteredOffers.length && (state.storeId !== 'ALL' || state.maxRadius < 30)) {
+return {
+ing,
+available: false,
+bestOffer: null,
+discountPct: 0
+};
+}
+
+const pool = filteredOffers.length ? filteredOffers : [...ing.offers].map((o) => ({ ...o, store: getStoreById(o.storeId) })).filter((x) => x.store).sort((a, b) => a.price - b.price);
+const bestOffer = pool[0];
+const discountPct = bestOffer && bestOffer.oldPrice > bestOffer.price
+? Math.round(((bestOffer.oldPrice - bestOffer.price) / bestOffer.oldPrice) * 100)
+: 0;
+
+return {
+ing,
+available: Boolean(bestOffer),
+bestOffer,
+discountPct
+};
+}).filter(Boolean);
+
+rows.sort((a, b) => {
+if (!a.available && b.available) return 1;
+if (a.available && !b.available) return -1;
+if (!a.available && !b.available) return 0;
+
+if (state.sortBy === 'price_asc') return a.bestOffer.price - b.bestOffer.price;
+if (state.sortBy === 'price_desc') return b.bestOffer.price - a.bestOffer.price;
+if (state.sortBy === 'discount_desc') return b.discountPct - a.discountPct;
+if (state.sortBy === 'distance_asc') return a.bestOffer.store.distanceKm - b.bestOffer.store.distanceKm;
+return 0;
+});
+
+if (countLabel) {
+countLabel.textContent = Найдено:${rows.length}`;
+}
+
+if (!rows.length) {
+grid.innerHTML = '';
+if (emptyBox) emptyBox.classList.remove('hidden');
+ensureIcons();
+return;
+}
+
+if (emptyBox) emptyBox.classList.add('hidden');
+
+grid.innerHTML = rows.map((row) => {
+const { ing, available, bestOffer, discountPct } = row;
+const fallback = getSmartFallback(ing.name, ing.accent);
+
+if (!available || !bestOffer) {
+return &lt;article class="card-surface" style="opacity:0.75;"&gt; &lt;div class="card-media" data-open-ing="${ing.id}">
+<img src="${ing.img}" alt="${ing.name}" loading="lazy" onerror="handleImgError(this, '${fallback}')" class="w-full h-full object-cover" /&gt; &lt;span class="badge-unit"&gt;за ${ing.unit}</span>
 </div>
-<div class="p-4 flex-1 flex flex-col justify-between gap-3">
+<div class="card-body">
 <div>
-<h3 class="font-bold text-zinc-100 group-hover:text-amber-400 transition leading-snug">{b.style} · {b.abv}%</p>
-</div>
-<div class="flex items-end justify-between border-t border-zinc-800 pt-2.5">
-<div>
-<div class="text-[11px] text-zinc-500">От</div>
-<div class="text-xl font-bold text-amber-400 leading-none">{b.bestStore.name}</div>
-<div>{b.avgPrice} ₽</div>
+<h3 class="card-title">${ing.name}&lt;/h3&gt; &lt;p class="card-sub"&gt;Нет в выбранном фильтре • нажмите для всех точек&lt;/p&gt; &lt;/div&gt; &lt;div class="price-row"&gt; &lt;span style="font-size:0.8125rem;font-weight:600;color:var(--text-soft);"&gt;Нет в фильтре&lt;/span&gt; &lt;button type="button" data-open-ing="${ing.id}" class="btn-ghost" style="padding:0.45rem 0.7rem;font-size:0.75rem;">Адреса</button>
 </div>
 </div>
-</div>
-</article>
-`).join('');
+</article>`;
 }
 
-function renderSnacks() {
-const grid = document.getElementById('snackGrid');
-grid.innerHTML = SNACKS.map(s => &lt;article onclick="openRecipeModal('${s.id}')" class="bg-zinc-900 border border-zinc-800 hover:border-amber-500/50 rounded-2xl overflow-hidden cursor-pointer transition group">
-<div class="h-36 bg-zinc-950 overflow-hidden">
-<img src="${s.img}" loading="lazy" alt="${s.title}"
-onerror="this.onerror=null;this.src='https://placehold.co/400x240/18181b/f59e0b?text=Snack';"
-class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+return &lt;article class="card-surface"&gt; &lt;div class="card-media" data-open-ing="${ing.id}">
+<img src="{ing.name}" loading="lazy" onerror="handleImgError(this, '{discountPct > 0 ? <span class="badge-discount"&gt;-${discountPct}%</span>: ''} &lt;span class="badge-unit"&gt;за${ing.unit}</span>
 </div>
-<div class="p-4 space-y-1">
-<h3 class="font-semibold text-sm text-zinc-100 group-hover:text-amber-400 transition">${s.title}&lt;/h3&gt; &lt;p class="text-xs text-zinc-400"&gt;⏱ ${s.time} · К стилю: ${s.match}&lt;/p&gt; &lt;/div&gt; &lt;/article&gt;).join('');
-}
-
-// ---------------- МОДАЛЬНЫЕ ОКНА ----------------
-function openModal(id) {
-const el = document.getElementById(id);
-el.classList.remove('hidden');
-el.classList.add('flex');
-}
-
-function closeModal(id) {
-const el = document.getElementById(id);
-el.classList.add('hidden');
-el.classList.remove('flex');
-}
-
-function openBeerModal(beerId) {
-const b = BEERS.find(x => x.id === beerId);
-const storesInRadius = allStores.filter(s => s.distance <= currentRadius);
-const offers = storesInRadius.map(st => {
-const p = st.prices.find(x => x.beerId === b.id);
-return { store: st, price: p ? p.price : b.basePrice };
-}).sort((a, b) => a.price - b.price);
-
-document.getElementById('beerModalContent').innerHTML = &lt;img src="${b.imgLg}" alt="${b.name}" onerror="this.onerror=null;this.src='https://placehold.co/600x320/18181b/f59e0b?text=Beer';" class="w-full h-56 object-cover" /&gt; &lt;div class="p-5 space-y-4"&gt; &lt;div&gt; &lt;h3 class="text-xl font-bold text-amber-400"&gt;${b.name}</h3>
-<p class="text-xs text-zinc-400 mt-1">${b.style} · ${b.volume} · ABV ${b.abv}% · IBU ${b.ibu} · Подача ${b.temp}&lt;/p&gt; &lt;/div&gt; &lt;p class="text-sm text-zinc-200 leading-relaxed"&gt;${b.desc}</p>
-<p class="text-xs text-zinc-400"><b>Рекомендуемые закуски:</b> `${b.pair}</p>
-
-<div class="space-y-2">
-<h4 class="text-sm font-semibold text-zinc-100">Цены в магазинах (радиус {offers.map(o => &lt;div class="flex items-center justify-between gap-2 p-3 bg-zinc-950/60 text-xs sm:text-sm"&gt; &lt;div&gt; &lt;div class="font-medium text-zinc-100"&gt;${o.store.name}</div>
-<div class="text-xs text-zinc-400">${o.store.address} · ${o.store.distance.toFixed(1)} км</div>
+<div class="card-body">
+<div style="cursor:pointer;" data-open-ing="{ing.name}</h3>
+<p class="card-sub truncate">{bestOffer.store.settlement} ({bestOffer.oldPrice > bestOffer.price ? <div class="price-old"&gt;${bestOffer.oldPrice} ₽</div>: ''} &lt;div class="price-now"&gt;${bestOffer.price} ₽</div>
 </div>
-<div class="flex items-center gap-3 shrink-0">
-<span class="font-bold text-amber-400 text-base">${o.price} ₽&lt;/span&gt; &lt;button onclick="focusStoreOnMap('${o.store.id}', ${o.store.lat}, ${o.store.lng})"
-class="bg-zinc-800 hover:bg-amber-500 hover:text-zinc-950 text-zinc-200 text-xs font-medium px-2.5 py-1.5 rounded-lg transition">
-На карте
+<button type="button" data-quick-add-ing="{bestOffer.store.id}" class="btn-add">
+<i data-lucide="plus" style="width:0.875rem;height:0.875rem;"></i>
+<span>В корзину</span>
 </button>
 </div>
 </div>
-).join('')} &lt;/div&gt; &lt;/div&gt; &lt;/div&gt;;
-openModal('beerModal');
+</article>`;
+}).join('');
+
+grid.querySelectorAll('[data-open-ing]').forEach((el) => {
+el.addEventListener('click', () => {
+const id = el.getAttribute('data-open-ing');
+if (id) openIngredientModal(id, el);
+});
+});
+
+grid.querySelectorAll('[data-quick-add-ing]').forEach((btn) => {
+btn.addEventListener('click', (e) => {
+e.stopPropagation();
+const ingId = btn.getAttribute('data-quick-add-ing');
+const stId = btn.getAttribute('data-quick-add-store');
+addToCart(ingId, stId, 1);
+
+btn.classList.add('added');
+const origHTML = btn.innerHTML;
+btn.innerHTML = <i data-lucide="check" style="width:0.875rem;height:0.875rem;"&gt;&lt;/i&gt;&lt;span&gt;Добавлено&lt;/span>;
+ensureIcons();
+setTimeout(() => {
+btn.classList.remove('added');
+btn.innerHTML = origHTML;
+ensureIcons();
+}, 900);
+});
+});
+
+ensureIcons();
 }
 
-function openRecipeModal(snackId) {
-const s = SNACKS.find(x => x.id === snackId);
-document.getElementById('recipeModalContent').innerHTML = &lt;img src="${s.img}" alt="{s.title}</h3>
-<p class="text-xs text-zinc-400">Время приготовления: {s.match}</p>
-<ol class="list-decimal list-inside space-y-2 text-sm text-zinc-200 leading-relaxed">
-latex
-{s.steps.map(st =&gt; `<li&gt;
+function renderRecipes() {
+const grid = document.getElementById('recipesGrid');
+if (!grid) return;
 
-{st}</li>).join('')} &lt;/ol&gt; &lt;/div&gt;;
-openModal('recipeModal');
+grid.innerHTML = RECIPES.map((rec) => {
+let sum = 0;
+rec.ingredients.forEach((id) => {
+const ing = getIngredientById(id);
+if (!ing) return;
+const cheapest = [...ing.offers].sort((a, b) => a.price - b.price)[0];
+if (cheapest) sum += cheapest.price;
+});
+const fallback = getSmartFallback(rec.title, rec.accent);
+
+return &lt;article class="card-surface"&gt; &lt;div class="card-media recipe-media" data-open-recipe="${rec.id}">
+<img src="${rec.img}" alt="${rec.title}" loading="lazy" onerror="handleImgError(this, '${fallback}')" class="w-full h-full object-cover" /&gt; &lt;span class="badge-unit"&gt;${rec.time} • ${rec.portions}&lt;/span&gt; &lt;/div&gt; &lt;div class="card-body"&gt; &lt;div&gt; &lt;h3 class="card-title"&gt;${rec.title}</h3>
+<p class="line-clamp-2" style="margin:0.375rem 0 0;font-size:0.8125rem;color:var(--text-muted);">${rec.desc}&lt;/p&gt; &lt;/div&gt; &lt;div class="price-row"&gt; &lt;div&gt; &lt;div style="font-size:0.6875rem;color:var(--text-soft);"&gt;Набор продуктов от&lt;/div&gt; &lt;div class="price-now" style="font-size:1.125rem;"&gt;${sum} ₽</div>
+</div>
+<button type="button" data-open-recipe="${rec.id}" class="btn-ghost" style="padding:0.5rem 0.75rem;font-size:0.75rem;"&gt; Открыть рецепт &lt;/button&gt; &lt;/div&gt; &lt;/div&gt; &lt;/article>;
+}).join('');
+
+grid.querySelectorAll('[data-open-recipe]').forEach((el) => {
+el.addEventListener('click', () => {
+const id = el.getAttribute('data-open-recipe');
+if (id) openRecipeModal(id, el);
+});
+});
+
+ensureIcons();
 }
 
-// ---------------- ГЕОЛОКАЦИЯ ----------------
-function requestGeolocation() {
-const statusEl = document.getElementById('geoStatusText');
-if (!navigator.geolocation) {
-statusEl.textContent = 'Ваш браузер не поддерживает геолокацию. Выберите город вручную.';
+function renderStores() {
+const grid = document.getElementById('storesGrid');
+if (!grid) return;
+
+grid.innerHTML = STORES.map((st) => {
+const mapUrl = https://yandex.ru/maps/?text=${encodeURIComponent(st.mapQuery)}; return
+<article class="card-surface" style="padding:1rem;gap:0.625rem;">
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:0.5rem;">
+<div class="min-w-0">
+<span style="display:inline-block;font-size:0.6875rem;font-weight:700;padding:0.125rem 0.5rem;border-radius:0.5rem;background:var(--beet-50);color:var(--beet-600);margin-bottom:0.25rem;">${st.type}&lt;/span&gt; &lt;h3 class="card-title truncate"&gt;${st.name}</h3>
+</div>
+<span class="counter-pill" style="white-space:nowrap;">${st.distanceKm} км&lt;/span&gt; &lt;/div&gt; &lt;div style="font-size:0.8125rem;color:var(--text-muted);"&gt;${st.settlement}, ${st.address}&lt;/div&gt; &lt;div style="font-size:0.75rem;color:var(--text-soft);"&gt;Режим работы: ${st.hours}</div>
+<div style="display:flex;flex-wrap:wrap;gap:0.5rem;padding-top:0.5rem;border-top:1px solid var(--border-soft);margin-top:auto;">
+<a href="${mapUrl}" target="_blank" rel="noopener noreferrer" class="btn-ghost" style="padding:0.425rem 0.7rem;font-size:0.75rem;"&gt; &lt;i data-lucide="map-pin" style="width:0.875rem;height:0.875rem;color:var(--beet-600);"&gt;&lt;/i&gt; &lt;span&gt;Маршрут&lt;/span&gt; &lt;/a&gt; &lt;button type="button" data-filter-store="${st.id}" class="btn-ghost" style="padding:0.425rem 0.7rem;font-size:0.75rem;">
+Товары точки
+</button>
+</div>
+</article>`;
+}).join('');
+
+grid.querySelectorAll('[data-filter-store]').forEach((btn) => {
+btn.addEventListener('click', () => {
+const id = btn.getAttribute('data-filter-store');
+if (!id) return;
+state.storeId = id;
+const sel = document.getElementById('storeFilterSelect');
+if (sel) sel.value = id;
+renderAll();
+document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+showToast('Применён фильтр по выбранному магазину');
+});
+});
+
+ensureIcons();
+}
+
+function renderAll() {
+renderHeroStats();
+renderQuickChips();
+renderProducts();
+renderRecipes();
+renderStores();
+renderCart();
+renderAdminDashboard();
+ensureIcons();
+}
+
+// =========================================================================
+// 11. МОДАЛЬНЫЕ ОКНА ИНГРЕДИЕНТА И РЕЦЕПТА
+// =========================================================================
+function openIngredientModal(ingredientId, triggerEl = null) {
+const ing = getIngredientById(ingredientId);
+if (!ing) return;
+state.activeIngredientId = ing.id;
+if (triggerEl) state.lastFocusEl = triggerEl;
+
+const modal = document.getElementById('ingredientModal');
+const titleEl = document.getElementById('ingModalTitle');
+const subEl = document.getElementById('ingModalSubtitle');
+const imgEl = document.getElementById('ingModalImg');
+const bodyEl = document.getElementById('ingModalBody');
+
+const fallback = getSmartFallback(ing.name, ing.accent);
+if (titleEl) titleEl.textContent = ing.name;
+if (subEl) subEl.textContent = ``${ing.category} • Единица продажи: ${ing.unit};
+if (imgEl) {
+imgEl.dataset.fallbackApplied = '0';
+imgEl.src = ing.img;
+imgEl.alt = ing.name;
+imgEl.onerror = () => handleImgError(imgEl, fallback);
+}
+
+const sortedOffers = [...ing.offers]
+.map((o) => ({ ...o, store: getStoreById(o.storeId) }))
+.filter((x) => x.store)
+.sort((a, b) => a.price - b.price);
+
+if (bodyEl) {
+bodyEl.innerHTML = sortedOffers.map((off, index) => {
+const isBest = index === 0;
+const mapUrl = https://yandex.ru/maps/?text=${encodeURIComponent(off.store.mapQuery)}; return
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.875rem;border-radius:1rem;border:1px solid {isBest ? 'var(--beet-50)' : 'var(--bg-page)'};">
+<div class="min-w-0" style="flex:1 1 14rem;">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.375rem;">
+<span style="font-weight:800;font-size:0.9375rem;">{isBest ? <span style="font-size:0.6875rem;font-weight:700;padding:0.1rem 0.45rem;border-radius:0.5rem;background:var(--beet-600);color:#ffffff;"&gt;Самая низкая цена&lt;/span> : ''}
+</div>
+<div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.125rem;">{off.store.address} • {off.note || ''} • {off.oldPrice > off.price ? <div style="font-size:0.6875rem;color:var(--text-soft);text-decoration:line-through;"&gt;${off.oldPrice} ₽</div>: ''} &lt;div style="font-size:1.125rem;font-weight:900;color:var(--beet-600);"&gt;${off.price} ₽ <span style="font-size:0.75rem;font-weight:500;color:var(--text-soft);">/ {off.store.id}" class="btn-add" style="padding:0.5rem 0.75rem;">
+<i data-lucide="plus" style="width:0.875rem;height:0.875rem;"></i>
+<span>В корзину</span>
+</button>
+<a href="${mapUrl}" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-icon" title="Маршрут на карте"&gt; &lt;i data-lucide="map-pin" style="width:1rem;height:1rem;color:var(--beet-600);"&gt;&lt;/i&gt; &lt;/a&gt; &lt;/div&gt; &lt;/div>;
+}).join('');
+
+bodyEl.querySelectorAll('[data-modal-add-store]').forEach((btn) => {
+btn.addEventListener('click', (e) => {
+e.stopPropagation();
+const stId = btn.getAttribute('data-modal-add-store');
+addToCart(ing.id, stId, 1);
+});
+});
+}
+
+if (modal) modal.classList.remove('hidden');
+ensureIcons();
+}
+
+function closeIngredientModal() {
+const modal = document.getElementById('ingredientModal');
+if (modal) modal.classList.add('hidden');
+state.activeIngredientId = null;
+if (state.lastFocusEl && typeof state.lastFocusEl.focus === 'function') {
+state.lastFocusEl.focus();
+state.lastFocusEl = null;
+}
+}
+
+function openRecipeModal(recipeId, triggerEl = null) {
+const rec = getRecipeById(recipeId);
+if (!rec) return;
+state.activeRecipeId = rec.id;
+if (triggerEl) state.lastFocusEl = triggerEl;
+
+const modal = document.getElementById('recipeModal');
+const titleEl = document.getElementById('recipeModalTitle');
+const metaEl = document.getElementById('recipeModalMeta');
+const imgEl = document.getElementById('recipeModalImg');
+const bodyEl = document.getElementById('recipeModalBody');
+const costEl = document.getElementById('recipeModalCost');
+
+const fallback = getSmartFallback(rec.title, rec.accent);
+if (titleEl) titleEl.textContent = rec.title;
+if (metaEl) metaEl.textContent = ``${rec.time} • ${rec.portions};
+if (imgEl) {
+imgEl.dataset.fallbackApplied = '0';
+imgEl.src = rec.img;
+imgEl.alt = rec.title;
+imgEl.onerror = () => handleImgError(imgEl, fallback);
+}
+
+let sum = 0;
+const ingListHtml = rec.ingredients.map((id) => {
+const ing = getIngredientById(id);
+if (!ing) return '';
+const cheapest = [...ing.offers].sort((a, b) => a.price - b.price)[0];
+if (cheapest) sum += cheapest.price;
+return <span style="display:inline-flex;align-items:center;gap:0.25rem;padding:0.25rem 0.625rem;border-radius:9999px;background:var(--bg-subtle);border:1px solid var(--border-main);font-size:0.75rem;font-weight:600;"&gt;${ing.name}latex
+{cheapest ? ` • от 
+
+{cheapest.price} ₽: ''}&lt;/span>;
+}).join('');
+
+const stepsHtml = rec.steps.map((st, i) => &lt;li style="display:flex;gap:0.625rem;font-size:0.875rem;color:var(--text-muted);"&gt; &lt;span style="width:1.5rem;height:1.5rem;border-radius:9999px;background:var(--beet-600);color:#ffffff;font-size:0.75rem;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:0.1rem;"&gt;${i + 1}</span>
+<span>${st}&lt;/span&gt; &lt;/li>).join('');
+
+if (bodyEl) {
+bodyEl.innerHTML = &lt;p style="margin:0;font-size:0.875rem;color:var(--text-muted);"&gt;${rec.desc}</p>
+<div>
+<h4 style="margin:0 0 0.5rem;font-size:0.875rem;font-weight:800;">Ингредиенты рецепта:</h4>
+<div style="display:flex;flex-wrap:wrap;gap:0.375rem;">${ingListHtml}&lt;/div&gt; &lt;/div&gt; &lt;div&gt; &lt;h4 style="margin:0 0 0.5rem;font-size:0.875rem;font-weight:800;"&gt;Пошаговое приготовление:&lt;/h4&gt; &lt;ol style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:0.625rem;"&gt;${stepsHtml}</ol>
+</div>`;
+}
+
+if (costEl) costEl.textContent = от${sum} ₽`;
+if (modal) modal.classList.remove('hidden');
+ensureIcons();
+}
+
+function closeRecipeModal() {
+const modal = document.getElementById('recipeModal');
+if (modal) modal.classList.add('hidden');
+state.activeRecipeId = null;
+if (state.lastFocusEl && typeof state.lastFocusEl.focus === 'function') {
+state.lastFocusEl.focus();
+state.lastFocusEl = null;
+}
+}
+
+function addCurrentRecipeIngredients() {
+const rec = getRecipeById(state.activeRecipeId);
+if (!rec) return;
+rec.ingredients.forEach((id) => {
+const ing = getIngredientById(id);
+if (!ing) return;
+const cheapest = [...ing.offers].sort((a, b) => a.price - b.price)[0];
+if (cheapest) addToCart(ing.id, cheapest.storeId, 1);
+});
+closeRecipeModal();
+openCart();
+showToast(Ингредиенты для «${rec.title}» добавлены в корзину`);
+}
+
+// =========================================================================
+// 12. ЛИЧНЫЙ КАБИНЕТ АДМИНИСТРАТОРА (admin / 210883)
+// =========================================================================
+function openAdminModal(triggerEl = null) {
+if (triggerEl) state.lastFocusEl = triggerEl;
+const modal = document.getElementById('adminModal');
+const errEl = document.getElementById('adminLoginError');
+if (errEl) errEl.classList.add('hidden');
+updateAdminView();
+if (modal) modal.classList.remove('hidden');
+ensureIcons();
+}
+
+function closeAdminModal() {
+const modal = document.getElementById('adminModal');
+if (modal) modal.classList.add('hidden');
+const resetBox = document.getElementById('adminResetConfirmBox');
+if (resetBox) resetBox.classList.add('hidden');
+if (state.lastFocusEl && typeof state.lastFocusEl.focus === 'function') {
+state.lastFocusEl.focus();
+state.lastFocusEl = null;
+}
+}
+
+function updateAdminView() {
+const form = document.getElementById('adminLoginForm');
+const dash = document.getElementById('adminDashboard');
+if (!form || !dash) return;
+if (state.adminAuthed) {
+form.classList.add('hidden');
+dash.classList.remove('hidden');
+renderAdminDashboard();
+} else {
+form.classList.remove('hidden');
+dash.classList.add('hidden');
+}
+}
+
+function renderAdminDashboard() {
+if (!state.adminAuthed) return;
+const uniqueEl = document.getElementById('adminUniqueUsersVal');
+const cartItemsEl = document.getElementById('adminCartItemsVal');
+const cartSumEl = document.getElementById('adminCartSumVal');
+const logEl = document.getElementById('adminVisitsLog');
+
+if (uniqueEl) uniqueEl.textContent = String(getUniqueUsersCount());
+
+const totalQty = state.cart.reduce((s, item) => s + item.qty, 0);
+const totalSum = state.cart.reduce((s, item) => s + item.price * item.qty, 0);
+if (cartItemsEl) cartItemsEl.textContent = String(totalQty);
+if (cartSumEl) cartSumEl.textContent = Сумма:${totalSum} ₽`;
+
+const visits = getVisitsLog();
+if (logEl) {
+if (!visits.length) {
+logEl.innerHTML = <div style="color:var(--text-soft);"&gt;Журнал визитов пуст&lt;/div>;
+} else {
+logEl.innerHTML = visits.map((v) => &lt;div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.35rem 0.5rem;border-radius:0.5rem;background:var(--bg-subtle);"&gt; &lt;span&gt;&lt;strong&gt;${v.visitorId}</strong>${v.simulated ? ' • симуляция' : ''}&lt;/span&gt; &lt;span style="color:var(--text-soft);"&gt;${v.time} • до ${v.radius} км&lt;/span&gt; &lt;/div>).join('');
+}
+}
+}
+
+// =========================================================================
+// 13. СИМУЛЯЦИЯ ОБНОВЛЕНИЯ ЦЕН И ПРИВЯЗКА СОБЫТИЙ
+// =========================================================================
+function simulatePriceRefresh() {
+const icon = document.getElementById('refreshIcon');
+if (icon) icon.style.transform = 'rotate(360deg)';
+if (icon) icon.style.transition = 'transform 0.5s ease';
+
+INGREDIENTS.forEach((ing) => {
+ing.offers.forEach((off) => {
+const delta = Math.floor(Math.random() * 5) - 2; // -2..+2 ₽
+const minAllowed = Math.max(15, Math.round((off.oldPrice || off.price) * 0.65));
+const maxAllowed = off.oldPrice || off.price + 6;
+off.price = Math.min(maxAllowed, Math.max(minAllowed, off.price + delta));
+});
+});
+
+state.cart.forEach((item) => {
+const ing = getIngredientById(item.ingredientId);
+if (!ing) return;
+const freshOffer = ing.offers.find((o) => o.storeId === item.storeId);
+if (freshOffer) {
+item.price = freshOffer.price;
+item.oldPrice = freshOffer.oldPrice || freshOffer.price;
+}
+});
+saveCart();
+
+state.lastUpdatedText = formatNowRu();
+renderAll();
+setTimeout(() => {
+if (icon) icon.style.transform = 'rotate(0deg)';
+}, 520);
+showToast('Цены в магазинах обновлены');
+}
+
+function resetAllFilters() {
+state.search = '';
+state.maxRadius = 30;
+state.storeId = 'ALL';
+state.sortBy = 'price_asc';
+
+const searchInput = document.getElementById('searchInput');
+const radiusSelect = document.getElementById('radiusSelect');
+const storeSelect = document.getElementById('storeFilterSelect');
+const sortSelect = document.getElementById('sortSelect');
+
+if (searchInput) searchInput.value = '';
+if (radiusSelect) radiusSelect.value = '30';
+if (storeSelect) storeSelect.value = 'ALL';
+if (sortSelect) sortSelect.value = 'price_asc';
+
+renderAll();
+showToast('Фильтры сброшены');
+}
+
+function bindEvents() {
+document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+const isDarkNow = document.documentElement.classList.contains('dark');
+applyTheme(!isDarkNow);
+});
+
+document.getElementById('refreshPricesBtn')?.addEventListener('click', simulatePriceRefresh);
+document.getElementById('buildCheapestBorschtBtn')?.addEventListener('click', buildCheapestBasket);
+document.getElementById('drawerCheapestBtn')?.addEventListener('click', buildCheapestBasket);
+
+document.getElementById('openCartBtn')?.addEventListener('click', openCart);
+document.getElementById('closeCartBtn')?.addEventListener('click', closeCart);
+document.getElementById('cartBackdrop')?.addEventListener('click', closeCart);
+document.getElementById('copyCartBtn')?.addEventListener('click', copyCartList);
+document.getElementById('clearCartBtn')?.addEventListener('click', clearCart);
+
+document.getElementById('searchInput')?.addEventListener('input', (e) => {
+state.search = e.target.value || '';
+renderProducts();
+renderQuickChips();
+});
+
+document.getElementById('radiusSelect')?.addEventListener('change', (e) => {
+state.maxRadius = Number(e.target.value) || 30;
+renderHeroStats();
+renderProducts();
+});
+
+document.getElementById('storeFilterSelect')?.addEventListener('change', (e) => {
+state.storeId = e.target.value || 'ALL';
+renderHeroStats();
+renderProducts();
+});
+
+document.getElementById('sortSelect')?.addEventListener('change', (e) => {
+state.sortBy = e.target.value || 'price_asc';
+renderProducts();
+});
+
+document.getElementById('resetFiltersBtn')?.addEventListener('click', resetAllFilters);
+document.getElementById('emptyResetBtn')?.addEventListener('click', resetAllFilters);
+
+document.getElementById('closeIngModalBtn')?.addEventListener('click', closeIngredientModal);
+document.getElementById('ingModalDoneBtn')?.addEventListener('click', closeIngredientModal);
+document.getElementById('ingredientModal')?.addEventListener('click', (e) => {
+if (e.target.id === 'ingredientModal') closeIngredientModal();
+});
+
+document.getElementById('closeRecipeModalBtn')?.addEventListener('click', closeRecipeModal);
+document.getElementById('recipeModal')?.addEventListener('click', (e) => {
+if (e.target.id === 'recipeModal') closeRecipeModal();
+});
+document.getElementById('addRecipeToCartBtn')?.addEventListener('click', addCurrentRecipeIngredients);
+
+document.getElementById('adminBtn')?.addEventListener('click', (e) => openAdminModal(e.currentTarget));
+document.getElementById('closeAdminModalBtn')?.addEventListener('click', closeAdminModal);
+document.getElementById('adminModal')?.addEventListener('click', (e) => {
+if (e.target.id === 'adminModal') closeAdminModal();
+});
+
+document.getElementById('adminLoginForm')?.addEventListener('submit', (e) => {
+e.preventDefault();
+const errEl = document.getElementById('adminLoginError');
+const now = Date.now();
+
+if (state.lockUntil > now) {
+const secLeft = Math.ceil((state.lockUntil - now) / 1000);
+if (errEl) {
+errEl.textContent = Слишком много попыток. Повторите через ${secLeft} сек.;
+errEl.classList.remove('hidden');
+}
 return;
 }
 
-statusEl.textContent = 'Запрашиваем координаты телефона...';
-navigator.geolocation.getCurrentPosition(
-pos => {
-userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-userAccuracy = pos.coords.accuracy;
-statusEl.textContent = Местоположение определено (точность ~${Math.round(userAccuracy)} м).`;
-document.getElementById('geoBanner').classList.add('border-emerald-500/40');
-generateStores();
-updateMapObjects();
-renderBeers();
-},
-err => {
-statusEl.textContent = 'Доступ к местоположению отклонён. Показан выбранный город.';
-},
-{ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
-);
-}
+const loginVal = (document.getElementById('adminLoginInput')?.value || '').trim();
+const passVal = (document.getElementById('adminPasswordInput')?.value || '').trim();
 
-// ---------------- ИНИЦИАЛИЗАЦИЯ СОБЫТИЙ ----------------
-function updateActiveButtons() {
-document.querySelectorAll('.radius-btn').forEach(btn => {
-const active = Number(btn.dataset.radius) === currentRadius;
-btn.className = radius-btn px-3 py-1 rounded-lg text-xs font-semibold transition${
-active ? 'bg-amber-500 text-zinc-950' : 'text-zinc-300 hover:bg-zinc-800'
-}; }); document.querySelectorAll('.filter-btn').forEach(btn =&gt; { const active = btn.dataset.filter === currentFilter; btn.className =filter-btn px-2.5 py-1.5 rounded-md font-medium transition ${ active ? 'bg-amber-500 text-zinc-950' : 'text-zinc-300 hover:bg-zinc-800' };
-});
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-updateActiveButtons();
-generateStores();
-renderBeers();
-renderSnacks();
-initYandexMap();
-trackVisit();
-
-if (navigator.permissions && navigator.permissions.query) {
-navigator.permissions.query({ name: 'geolocation' }).then(res => {
-if (res.state === 'granted') requestGeolocation();
-}).catch(() => {});
-}
-
-document.querySelectorAll('.radius-btn').forEach(btn => {
-btn.addEventListener('click', () => {
-currentRadius = Number(btn.dataset.radius);
-updateActiveButtons();
-updateMapObjects();
-renderBeers();
-});
-});
-
-document.querySelectorAll('.filter-btn').forEach(btn => {
-btn.addEventListener('click', () => {
-currentFilter = btn.dataset.filter;
-updateActiveButtons();
-renderBeers();
-});
-});
-
-document.getElementById('sortSelect').addEventListener('change', e => {
-currentSort = e.target.value;
-renderBeers();
-});
-
-document.getElementById('citySelect').addEventListener('change', e => {
-const city = CITIES[e.target.value];
-userLocation = { lat: city.lat, lng: city.lng };
-userAccuracy = null;
-document.getElementById('geoStatusText').textContent = Выбран город:${city.name}.`;
-generateStores();
-updateMapObjects();
-renderBeers();
-});
-
-document.getElementById('geoBtn').addEventListener('click', requestGeolocation);
-document.getElementById('geoAllowBtn').addEventListener('click', requestGeolocation);
-document.getElementById('geoHelpBtn').addEventListener('click', () => openModal('geoHelpModal'));
-
-// Админка
-document.getElementById('openAdminBtn').addEventListener('click', () => openModal('adminModal'));
-document.getElementById('adminSubmitBtn').addEventListener('click', () => {
-const login = document.getElementById('adminLoginInput').value.trim();
-const pass = document.getElementById('adminPassInput').value.trim();
-if (login === 'admin' && pass === '210883') {
-document.getElementById('adminError').classList.add('hidden');
-document.getElementById('adminLoginView').classList.add('hidden');
-document.getElementById('adminDashboardView').classList.remove('hidden');
-renderAdminStats();
+if (loginVal === 'admin' && passVal === '210883') {
+state.adminAuthed = true;
+state.failedAttempts = 0;
+state.lockUntil = 0;
+if (errEl) errEl.classList.add('hidden');
+updateAdminView();
+showToast('Вход в кабинет администратора выполнен');
 } else {
-document.getElementById('adminError').classList.remove('hidden');
+state.failedAttempts += 1;
+if (state.failedAttempts >= 5) {
+state.lockUntil = Date.now() + 15000;
+state.failedAttempts = 0;
+if (errEl) {
+errEl.textContent = 'Превышено число попыток. Вход заблокирован на 15 секунд.';
+errEl.classList.remove('hidden');
+}
+} else if (errEl) {
+errEl.textContent = 'Неверный логин или пароль';
+errEl.classList.remove('hidden');
+}
 }
 });
 
-document.getElementById('simulateUserBtn').addEventListener('click', () => trackVisit(true));
-document.getElementById('adminLogoutBtn').addEventListener('click', () => {
-document.getElementById('adminDashboardView').classList.add('hidden');
-document.getElementById('adminLoginView').classList.remove('hidden');
-document.getElementById('adminPassInput').value = '';
+document.getElementById('adminLogoutBtn')?.addEventListener('click', () => {
+state.adminAuthed = false;
+const passInput = document.getElementById('adminPasswordInput');
+if (passInput) passInput.value = '';
+updateAdminView();
+showToast('Вы вышли из кабинета администратора');
 });
 
-// Закрытие модалок по крестику, фону и Esc
-document.querySelectorAll('.close-modal').forEach(btn => {
-btn.addEventListener('click', () => closeModal(btn.dataset.close));
+document.getElementById('adminSimulateVisitBtn')?.addEventListener('click', () => {
+recordVisit(true);
+renderAdminDashboard();
+showToast('Симулирован новый визит');
 });
-document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
-backdrop.addEventListener('click', e => {
-if (e.target === backdrop) closeModal(backdrop.dataset.modal);
+
+document.getElementById('adminResetStatsBtn')?.addEventListener('click', () => {
+const box = document.getElementById('adminResetConfirmBox');
+if (box) box.classList.remove('hidden');
 });
+
+document.getElementById('adminCancelResetBtn')?.addEventListener('click', () => {
+const box = document.getElementById('adminResetConfirmBox');
+if (box) box.classList.add('hidden');
 });
-document.addEventListener('keydown', e => {
+
+document.getElementById('adminConfirmResetBtn')?.addEventListener('click', () => {
+safeStorageSet(UNIQUE_USERS_KEY, '0');
+safeStorageSet(VISITS_LOG_KEY, '[]');
+safeStorageSet(VISITOR_ID_KEY, '');
+const box = document.getElementById('adminResetConfirmBox');
+if (box) box.classList.add('hidden');
+renderAdminDashboard();
+showToast('Счётчики и журнал визитов сброшены');
+});
+
+document.addEventListener('keydown', (e) => {
 if (e.key === 'Escape') {
-['beerModal', 'recipeModal', 'geoHelpModal', 'adminModal'].forEach(closeModal);
+closeIngredientModal();
+closeRecipeModal();
+closeAdminModal();
+closeCart();
 }
 });
+}
+
+// =========================================================================
+// 14. ЗАПУСК ПРИЛОЖЕНИЯ
+// =========================================================================
+function initApp() {
+initTheme();
+loadCart();
+populateStoreFilter();
+recordVisit(false);
+bindEvents();
+renderAll();
+ensureIcons();
+}
+
+document.addEventListener('DOMContentLoaded', initApp);
+window.addEventListener('load', () => {
+renderAll();
+ensureIcons();
 });
 </script>
 </body>
